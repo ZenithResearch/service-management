@@ -7,6 +7,19 @@ It creates no Run, Matrix message, reviewer acceptance or completion decision.
 
 ## Profile and explicit setup
 
+The execution-map extension needs the matching portable `process_runtime_client`
+owner SDK, including `version.graph` and retained observation validation. Setup
+checks the packaged owner schema SHA256
+`57f1afd8d3fa4a1f8b37ec916ce31e6e606d921cb95e13600aeab462c6cfa376`
+and the required client/validator entry points before creating a v2 plan or
+applying it. Missing or incompatible SDKs return `execution_map_sdk_required`;
+they cannot silently enable unreadable map collections. This offline check
+requires no running Runtime service, connection or grant. Base Cases and the
+semantic v1 profile remain independent of this optional SDK. The package manager
+or deployment owner must separately pin and verify the actual SDK wheel/build
+and installation receipt; a package version or schema hash alone is not build
+provenance. No mandatory Runtime dependency is added to Service.
+
 The frozen semantic profile v1 and all existing definition bytes/references stay
 unchanged. Map Artifacts use an additive execution-map profile, which pins the
 complete v1 closure plus its own document/content schemas. Readers admit exactly
@@ -68,6 +81,15 @@ port is explicitly synthetic; the separate disposable CLI qualification tests
 the real owner transport/adapter. Native production descriptor qualification,
 live grants, Matrix delivery and authenticated correlated node responses remain
 outside this source qualification.
+
+Portable v2 wire schemas flatten embedded resource IDs only in self-contained
+copies. Their outer resource ID remains unique; the immutable semantic schema
+files, definition hashes and profile pins are unchanged. New references or
+anchors require explicit resource bundling rather than implicit ID removal.
+`node tests/check_portable_schemas.cjs /path/to/consumer/node_modules` exercises
+the actual strict Ajv2020 consumer with its format plugins, all five v2 exports,
+retained release/map fixtures and malformed map inputs. Python portability
+tests separately enforce unique resource IDs and exact inline constraints.
 
 A retained manifest/map activation is historical observation metadata, not dataset
 ownership. Following an explicitly configured same-dataset Runtime move, a new

@@ -654,7 +654,6 @@
                 "oneOf": [
                   {
                     "$schema": "https://json-schema.org/draft/2020-12/schema",
-                    "$id": "urn:service-management:result:v1",
                     "type": "object",
                     "additionalProperties": false,
                     "required": [
@@ -1194,7 +1193,6 @@
                   },
                   {
                     "$schema": "https://json-schema.org/draft/2020-12/schema",
-                    "$id": "urn:service-management:result:v2",
                     "type": "object",
                     "additionalProperties": false,
                     "required": [
@@ -5037,7 +5035,6 @@
                 }
               },
               "document": {
-                "$id": "urn:service-management:execution-map-document:v1",
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
                 "additionalProperties": false,
                 "properties": {
@@ -5592,7 +5589,6 @@
               "document": {
                 "oneOf": [
                   {
-                    "$id": "urn:service-management:semantic-document:v1",
                     "$schema": "https://json-schema.org/draft/2020-12/schema",
                     "additionalProperties": false,
                     "properties": {
@@ -5981,7 +5977,6 @@
                     "type": "object"
                   },
                   {
-                    "$id": "urn:service-management:execution-map-document:v1",
                     "$schema": "https://json-schema.org/draft/2020-12/schema",
                     "additionalProperties": false,
                     "properties": {
@@ -8156,7 +8151,6 @@
                       },
                       "command": {
                         "$schema": "https://json-schema.org/draft/2020-12/schema",
-                        "$id": "urn:service-management:command:v2",
                         "oneOf": [
                           {
                             "type": "object",
@@ -9036,7 +9030,6 @@
                                     "maximum": 9007199254740991
                                   },
                                   "content": {
-                                    "$id": "urn:service-management:case-handling-plan:v1",
                                     "$schema": "https://json-schema.org/draft/2020-12/schema",
                                     "additionalProperties": false,
                                     "properties": {

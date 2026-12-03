@@ -30,6 +30,7 @@
   never capture a build-time token in the cached gateway composition.
 
 ### Fixed
+- Flatten nested resource IDs in portable v2 wire exports and gate optional execution-map setup on the matching portable owner SDK — strict consumer validators can compile every export without changing immutable definition pins or enabling unreadable map collections.
 - Bind nested release read references to their exact plan revision and logical Service owner — reject references to another plan, Artifact role or store while preserving admitted historical epochs.
 - Validate authoritative Request/Case revisions on guarded reads and writes and pin expected full metadata during owner construction — prevent incompatible adapters or activation changes from silently becoming trusted state.
 - Pin previously admitted owner metadata at adapter construction — a supported move between identity review and startup must not silently widen a local reader's activation binding.

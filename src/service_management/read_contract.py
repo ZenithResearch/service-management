@@ -42,16 +42,18 @@ _guarded_recovery_result_schema=query_result_v2_schema
 
 def query_v2_schema():
     from .guarded_schema import guarded_read_schemas,PAIR
+    from .schema_export import portable_schema
     value=_guarded_recovery_query_schema();extensions=guarded_read_schemas()
     value['properties']['operation']['enum']+=sorted(extensions)
     for operation,(payload,_) in extensions.items():
         value['allOf'].append({'if':{'properties':{'operation':{'const':operation}}},'then':{'properties':{'payload':payload,'resource':{'properties':{'kind':{'const':'Case'}}},'expected_store':PAIR}}})
-    return value
+    return portable_schema(value)
 
 def query_result_v2_schema():
     from .guarded_schema import guarded_read_schemas
+    from .schema_export import portable_schema
     value=_guarded_recovery_result_schema();extensions=guarded_read_schemas()
     value['properties']['operation']['enum']+=sorted(extensions)
     for operation,(_,data) in extensions.items():
         value['allOf'].append({'if':{'properties':{'operation':{'const':operation}}},'then':{'properties':{'data':data}}})
-    return value
+    return portable_schema(value)

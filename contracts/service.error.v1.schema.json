@@ -30,6 +30,7 @@
       "properties": {
         "code": {
           "enum": [
+            "execution_map_sdk_required",
             "replacement_exists",
             "legacy_release_unreconciled",
             "review_required",

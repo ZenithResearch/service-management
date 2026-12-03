@@ -29,10 +29,11 @@ def validate_map(repo,c,value,*,case_id=None):
     body=graph_artifact['record']['body']
     if graph_artifact['recordSchema']!=SOURCE_SCHEMA or graph_artifact['record']['kind']!='manifest' or graph_artifact['record']['source_refs']!=[value['manifest_ref']] or body.get('schema')!='service.runtime-graph-observation.v1':fail('invalid_execution_map')
     observation=body['observation']
+    from .execution_map_dependency import require_execution_map_sdk
+    owner=require_execution_map_sdk()
     try:
-        from process_runtime_client.owner import validate_owner_wire,validate_observation
-        validate_owner_wire(observation,'query_result')
-        validate_observation(observation,{'operation':'version.graph','payload':{'pin':value['pin']}})
+        owner.validate_owner_wire(observation,'query_result')
+        owner.validate_observation(observation,{'operation':'version.graph','payload':{'pin':value['pin']}})
     except Exception:fail('invalid_execution_map')
     if observation['operation']!='version.graph' or any(observation['data']['store'][k]!=value['runtime_store'][k] for k in ('store_id','dataset_epoch')) or observation['data']['graph']!=projected_graph(native['compiled']) or observation['data']['source_revision']!=native['source_revision']:fail('invalid_execution_map')
     graph=content['handling_graph']

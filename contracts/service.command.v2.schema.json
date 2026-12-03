@@ -880,7 +880,6 @@
               "maximum": 9007199254740991
             },
             "content": {
-              "$id": "urn:service-management:case-handling-plan:v1",
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "additionalProperties": false,
               "properties": {

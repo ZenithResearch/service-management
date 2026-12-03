@@ -42,13 +42,14 @@ def decode_http_request(raw: bytes, header_evidence: bytes | None) -> tuple[byte
 
 def transport_schema(version=1) -> dict:
     if version == 2:
+        from .schema_export import portable_schema
         from .read_contract import query_v2_schema,owner_query_schema
         from .guarded_schema import command_v2_schema
         schema=transport_schema()
         schema["$id"]="urn:service-management:transport:v2"
         schema["properties"]["schema"]={"const":"service.transport.v2"}
         schema["properties"]["request"]={"oneOf":[query_v2_schema(),owner_query_schema(),command_v2_schema()]}
-        return schema
+        return portable_schema(schema)
     if version != 1: raise ValueError("unknown transport schema")
     from .contracts import command_schema
     from .integration_schema import query_schema

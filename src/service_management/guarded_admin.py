@@ -33,6 +33,9 @@ def _plan(path):
 
 def setup_plan(storage,semantic_root,plan_file,policy_content,*,clock,execution_maps=False):
     if type(execution_maps) is not bool:raise ServiceError('invalid_identity_plan')
+    if execution_maps:
+        from .execution_map_dependency import require_execution_map_sdk
+        require_execution_map_sdk()
     from .semantic_profile import SemanticProfile,POLICY_SCHEMA,bounded_copy
     profile=SemanticProfile();policy_content=bounded_copy(policy_content);profile.validate(policy_content,POLICY_SCHEMA)
     root=Path(semantic_root);path=Path(plan_file)
@@ -72,6 +75,8 @@ def setup_apply(storage,plan_file,*,clock):
     profile=SemanticProfile()
     profile.validate(v['policy_content'],POLICY_SCHEMA)
     if v['schema']=='service.semantic-setup-plan.v2':
+        from .execution_map_dependency import require_execution_map_sdk
+        require_execution_map_sdk()
         from .execution_map_profile import ExecutionMapProfile
         if v['execution_profile_sha256']!=ExecutionMapProfile().profile_hash:raise ServiceError('invalid_identity_plan')
     if v['profile_sha256']!=profile.profile_hash or v['database']!=str(storage.database):raise ServiceError('invalid_identity_plan')

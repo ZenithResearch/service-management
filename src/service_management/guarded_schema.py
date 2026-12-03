@@ -4,6 +4,7 @@ from functools import lru_cache
 from .contracts import _closed,command_schema as legacy_command_schema,result_schema as legacy_result_schema,MAX_VERSION
 from .integration_schema import ID,RID,HASH,PIN,TEXT
 from .guarded_contracts import PAYLOADS,OPERATIONS
+from .schema_export import portable_schema
 
 POS={'type':'integer','minimum':1,'maximum':MAX_VERSION}
 TIME={'type':'string','format':'date-time'}
@@ -69,7 +70,7 @@ def command_v2_schema():
         if operation=='case.plan.replacement.prepare':
             payload['allOf']=[{'if':{'properties':{'disposition':{'const':'retire_unadmitted'}}},'then':{'properties':{'old_run_id':NULL,'old_run_version':NULL,'carry_forward':{'maxItems':0}}},'else':{'properties':{'old_run_id':RID,'old_run_version':POS}}}]
         variants.append(_closed({'schema':{'const':'service.command.v2'},'request_id':ID,'operation':{'const':operation},'expected_store':PAIR,'resource':_closed({'kind':{'const':'Case'},'id':ID}),'expected_version':POS,'payload':payload}))
-    return {'$schema':'https://json-schema.org/draft/2020-12/schema','$id':'urn:service-management:command:v2','oneOf':variants,'$comment':'The parser additionally enforces integer tokens, canonical UUIDs, finite bounded JSON, Unicode validity, 32 nesting levels, no NUL, exact Runtime type grammar and recipient/evidence associations. Semantic content is validated against the offline pinned consuming profile before publication.'}
+    return portable_schema({'$schema':'https://json-schema.org/draft/2020-12/schema','$id':'urn:service-management:command:v2','oneOf':variants,'$comment':'The parser additionally enforces integer tokens, canonical UUIDs, finite bounded JSON, Unicode validity, 32 nesting levels, no NUL, exact Runtime type grammar and recipient/evidence associations. Semantic content is validated against the offline pinned consuming profile before publication.'})
 
 def release_schema():
     ref=object_ref_schema()
@@ -101,7 +102,7 @@ def result_v2_schema():
         'case_ref':ref,'source_request_ref':ref,'release':nullable(release_schema()),'replacement_intent':nullable(intent_schema()),
         'artifact_ref':nullable(ref),'admission_observation':nullable(admission_schema()),'review_ref':nullable(ref),'decision_ref':nullable(ref),'plan_ref':nullable(ref),'supersession_ref':nullable(ref),
         'audit_event_ids':{'type':'array','minItems':1,'maxItems':1,'uniqueItems':True,'items':{'type':'string','format':'uuid'}}}
-    return {'$schema':'https://json-schema.org/draft/2020-12/schema','$id':'urn:service-management:result:v2',**_closed(props)}
+    return portable_schema({'$schema':'https://json-schema.org/draft/2020-12/schema','$id':'urn:service-management:result:v2',**_closed(props)})
 
 
 @lru_cache(maxsize=32)
