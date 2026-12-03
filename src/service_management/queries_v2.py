@@ -95,6 +95,7 @@ class ReadScope:
     recover_operations: frozenset[str] = frozenset()
     store_id: str | None = None
     dataset_epoch: str | None = None
+    activation_id: str | None = None
 
     def __post_init__(self):
         from .contracts import OPERATIONS as LEGACY_OPERATIONS
@@ -107,7 +108,8 @@ class ReadScope:
                 or not self.operations <= READ_OPERATIONS or type(self.recover_operations) is not frozenset
                 or not self.recover_operations <= set(OPERATIONS)
                 or ((self.store_id is None) != (self.dataset_epoch is None))
-                or (self.store_id is not None and not (_uuid(self.store_id) and _uuid(self.dataset_epoch)))):
+                or (self.store_id is not None and not (_uuid(self.store_id) and _uuid(self.dataset_epoch)))
+                or (self.activation_id is not None and (self.store_id is None or not _uuid(self.activation_id)))):
             raise ValueError("invalid receiver-issued read scope")
 
 
@@ -275,6 +277,7 @@ class CaseReads:
             scope=verified.scope
             if scope.store_id is None and verified.call.mode != "local_dev_untrusted": raise ServiceError("forbidden")
             if scope.store_id is not None and {"store_id":scope.store_id,"dataset_epoch":scope.dataset_epoch} != identity: raise ServiceError("forbidden")
+            if scope.activation_id is not None and scope.activation_id != metadata.activation_id: raise ServiceError("forbidden")
             if query.expected_store is not None and query.expected_store != identity: raise ServiceError("store_identity_mismatch")
             data = self._query(tx, query, verified, metadata, now)
             # Re-resolve current receiver authority after any extension work, in

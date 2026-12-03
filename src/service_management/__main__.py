@@ -3,6 +3,8 @@ import signal
 
 from .composition import CompositionConfig, build_application
 from .native_authority import FileReceiverPolicy, NativeSecSHelper, SecSServiceAuthorityVerifier
+from .queries_v2 import ScopedReadVerifier
+from .scoped_read_policy import FileScopedReadPolicy
 from .http_api import make_server
 from .errors import ServiceError
 from .wallet_service_authority import CastaliaWalletRuntimeAuthority
@@ -18,6 +20,7 @@ def main():
     parser.add_argument("--native-verifier", help="absolute operator-pinned verification-only helper path")
     parser.add_argument("--native-verifier-sha256", help="reviewed SHA-256 of helper bytes")
     parser.add_argument("--receiver-policy", help="absolute receiver-owned service.receiver-policy.v1 file")
+    parser.add_argument("--read-scope-policy", help="absolute owner-private service.scoped-read-policy.v1 file")
     parser.add_argument("--semantic-root",help="already-enabled private authoritative semantic object root")
     parser.add_argument("--runtime-store",help="explicit JSON Runtime store_id/dataset_epoch/activation_id binding")
     parser.add_argument("--runtime-endpoint", help="explicit credential-free public runtime origin")
@@ -37,17 +40,23 @@ def main():
     native = (args.native_verifier, args.native_verifier_sha256, args.receiver_policy)
     if any(native) and (not all(native) or args.local_dev_untrusted):
         parser.error("native verifier, digest and receiver policy must be supplied together without local development authority")
+    if args.read_scope_policy and (not all(native) or args.identity_mode != "required"):
+        parser.error("scoped reads require native receiver verification and required dataset identity")
     runtime_native = (args.runtime_wallet_command, args.runtime_wallet_command_sha256,
                       args.runtime_wallet_configuration, args.runtime_wallet_configuration_sha256)
     if any(runtime_native) and (not all(runtime_native) or not args.runtime_endpoint
                                 or args.local_dev_untrusted):
         parser.error("runtime Wallet command, digests and configuration require a runtime endpoint and production authority")
-    inbound = None
+    inbound = read_verifier = None
     try:
         if all(native):
             policy = FileReceiverPolicy(args.receiver_policy)
             policy()
             inbound = SecSServiceAuthorityVerifier(NativeSecSHelper(args.native_verifier, args.native_verifier_sha256), policy)
+            if args.read_scope_policy:
+                read_policy = FileScopedReadPolicy(args.read_scope_policy)
+                read_policy.load()
+                read_verifier = ScopedReadVerifier(inbound, read_policy)
         runtime_authority = CastaliaWalletRuntimeAuthority(
             executable=args.runtime_wallet_command,
             executable_sha256=args.runtime_wallet_command_sha256,
@@ -60,7 +69,7 @@ def main():
             runtime_endpoint=args.runtime_endpoint, projection_database=args.projection_database, poll_runtime=args.poll_runtime,
             rebuild_projection=args.rebuild_projection, poll_interval=args.poll_interval, max_backoff=args.max_backoff,
             batch_size=args.batch_size, projection_pages=args.projection_pages, runtime_timeout=args.runtime_timeout)
-        application = build_application(config, inbound_verifier=inbound,
+        application = build_application(config, inbound_verifier=inbound, read_verifier=read_verifier,
                                         runtime_authority=runtime_authority)
     except (OSError, ValueError, TypeError, KeyError, ServiceError):
         parser.error("invalid service-owned composition or authority configuration")

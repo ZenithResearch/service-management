@@ -8,6 +8,17 @@ No rollback path silently re-enables v1 mutations on guarded Cases.
 
 ## Owner setup
 
+The native Service CLI accepts `--read-scope-policy` with the configured native
+receiver and `--identity-mode required`. The policy is an owner-private
+`service.scoped-read-policy.v1` document with a `grants` array. Each row supplies
+`subject`, exact `store` (`store_id`, `dataset_epoch`, `activation_id`),
+`namespaces`, `operations`, `recover_operations`, and the half-open Unix
+millisecond interval `not_before_ms` to `not_after_ms`. Native verification
+checks the signed operation and resource. The Service owner checks visibility
+again before returning a result. An empty grant array withdraws the read scope.
+`command.result.get` requires permission for the original operation and binds
+the original subject and command.
+
 Use `service-management-guarded-setup` with a private, reviewed policy file:
 
 1. `--database DATABASE --objects OBJECTS setup-plan --plan PLAN --policy POLICY`

@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- Compose native v2 reads with a separate owner-private visibility policy
+  bound to the current Store, epoch and activation. Original-result recovery
+  requires explicit visibility for the original operation.
+
 - Add a read-only owner transition inspection port with exact reviewed plan and current lineage checks — reconcile completed move/restore operations without replaying apply, granting access or creating SQLite sidecars during preparation.
 
 - Add explicitly reviewed, immutable Case execution maps and scoped paged discovery with an additive semantic profile — connect declared handling nodes to exact compiled Runtime steps without rewriting historical references, implying review acceptance or dispatching work.
