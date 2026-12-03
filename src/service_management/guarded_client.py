@@ -5,6 +5,7 @@ from .store_identity import _uuid
 StrictValidator=validators.extend(Draft202012Validator,type_checker=Draft202012Validator.TYPE_CHECKER.redefine("integer",lambda checker,value:type(value) is int))
 from .contracts import canonical
 from .guarded_contracts import GuardedCommand
+from . import matrix_sender_binding as matrix
 from .guarded_schema import result_v2_schema
 from .procedure_origin import GENERATED_PROPOSAL
 from .semantic_profile import ZN
@@ -57,6 +58,19 @@ def validate_result(action,result):
             or request['version'] != p['request_version']
             or any(result[key] is not None for key in ('replacement_intent', 'review_ref', 'decision_ref', 'supersession_ref', 'admission_observation'))):
         raise ValueError('generated proposal publication mismatch')
+    if op == matrix.OPERATION:
+        value = result['artifact_ref']
+        previous = p['previous_ref']
+        binding_id = matrix.binding_id(case['id'], p) if p['action'] == 'issue' else previous['canonical_id']
+        if (result['authority']['mode'] != 'verified_call' or value is None
+                or value['canonical_id'] != binding_id or value['schema_id'] != matrix.SOURCE_SCHEMA
+                or case['version'] != action.expected_version or request['version'] != p['request_version']
+                or any(result[key] is not None for key in ('release', 'plan_ref', 'replacement_intent', 'review_ref',
+                                                           'decision_ref', 'supersession_ref', 'admission_observation'))
+                or (previous is None and value['canonical_version'] != 1)
+                or (previous is not None and (value['object_id'] != previous['object_id']
+                    or value['canonical_version'] != previous['canonical_version'] + 1))):
+            raise ValueError('Matrix sender binding result mismatch')
     if op=='case.execution-map.publish':
         from .execution_map_profile import ExecutionMapProfile
         value=result['artifact_ref']

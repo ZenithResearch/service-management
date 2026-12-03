@@ -5,6 +5,7 @@ import json
 import uuid
 
 from . import guarded_storage as gs
+from . import matrix_sender_binding as matrix
 from .contracts import canonical
 from .errors import ServiceError
 from .procedure_origin import (GENERATED_PROPOSAL, ORIGIN_SCHEMA, assert_proposal_binding,
@@ -194,6 +195,8 @@ class GuardedService:
         command=GuardedCommand.parse(raw)
         try:
             if command.operation=='case.execution-map.publish':return self._publish_execution_map(command,evidence)
+            if command.operation == matrix.OPERATION:
+                return self._record_matrix_sender_binding(command, evidence)
             if command.operation == GENERATED_PROPOSAL:
                 return self._publish_generated_proposal(command, evidence)
             if command.operation in {'case.source.publish','case.plan.proposal.publish','case.plan.manifest.prepare','case.release.reconcile'}:
@@ -796,6 +799,28 @@ class GuardedService:
         assert_proposal_binding(content, origin, body, self._binding())
         assert_runtime_support(content['handling_graph'], support, body['compiled'], origin['manifest_input'])
         return body
+
+    def _record_matrix_sender_binding(self, command, evidence):
+        payload = command.payload
+
+        def commit(tx):
+            actor, now, prior = self._authority(tx, command, evidence)
+            if actor.mode != 'verified_call':
+                raise ServiceError('forbidden')
+            if prior is not None:
+                return prior
+            context = self._context(tx, command, allow_closed=payload['action'] == 'revoke')
+            case, _, policy, policy_data, case_ref, request_ref = context
+            entity = self._entity(policy_data, actor.subject)
+            self.s._admit_replay(tx, command, actor)
+            artifact = matrix.record_binding(
+                self.s.semantic_repository, tx._connection, payload=payload, case_ref=case_ref,
+                request_ref=request_ref, policy_ref=policy, actor_subject=actor.subject,
+                actor_entity=entity, command_digest=command.digest, observed_at=iso(now), now_ms=int(now * 1000),
+            )
+            return self._result(tx, command, actor, now, context, case, entity=entity, artifact_ref=artifact)
+
+        return self.s.storage.transact(commit)
 
     def _publish_generated_proposal(self, command, evidence):
         from .semantic_profile import HANDLING_SCHEMA, SOURCE_SCHEMA

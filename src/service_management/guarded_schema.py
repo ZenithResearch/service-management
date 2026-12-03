@@ -4,6 +4,7 @@ from functools import lru_cache
 from .contracts import _closed,command_schema as legacy_command_schema,result_schema as legacy_result_schema,MAX_VERSION
 from .integration_schema import ID,RID,HASH,PIN,TEXT
 from .guarded_contracts import PAYLOADS,OPERATIONS
+from . import matrix_sender_binding as matrix
 from .procedure_origin import GENERATED_PROPOSAL, origin_schema, runtime_support_schema
 from .schema_export import portable_schema
 
@@ -50,6 +51,7 @@ def command_v2_schema():
     carry=_closed({'run_id':RID,'step_id':RID,'attempt_id':RID,'fence':POS,'output_id':RID,'receipt_id':RID,'output_name':RID,'target_input':RID,'expected_output_digest':HASH,'output_type':{'type':'object'}})
     payloads={
       'case.execution-map.publish':_closed({'request_version':POS,'content':_execution_map_content_schema()}),
+      matrix.OPERATION: matrix.payload_schema(ref, POS, ID, IRI, HASH, TEXT),
       'case.source.publish':_closed({'request_version':POS,'kind':{'enum':['original','sop','knowledge-base']},'body':{}}),
       'case.plan.proposal.publish':_closed({'request_version':POS,'content':_handling()}),
       GENERATED_PROPOSAL: _closed({'request_version': POS, 'content': _handling(), 'procedure_origin': origin_schema(),
@@ -67,7 +69,10 @@ def command_v2_schema():
     assert set(payloads)==set(PAYLOADS)
     variants=[]
     for operation,payload in payloads.items():
-        assert set(payload['properties'])==PAYLOADS[operation]
+        if operation == matrix.OPERATION:
+            assert set().union(*(variant['properties'] for variant in payload['oneOf'])) == PAYLOADS[operation]
+        else:
+            assert set(payload['properties'])==PAYLOADS[operation]
         if operation=='case.review.record':
             payload['allOf']=[{'if':{'properties':{'purpose':{'const':'plan'}}},'then':{'properties':{'proposal_ref':ref,'resolution':NULL}},'else':{'properties':{'proposal_ref':NULL,'resolution':{'type':'string','minLength':1,'maxLength':8192}}}}]
         if operation=='case.plan.replacement.prepare':

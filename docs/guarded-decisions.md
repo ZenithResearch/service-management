@@ -107,6 +107,32 @@ Start action. Clearing a pointer cannot erase its original release/history slot.
 The v1 handoff shape/source is preserved; the guarded event ID includes the
 persistent Service store and dataset epoch to prevent equal local-ID collisions.
 
+## Case-scoped Matrix sender binding
+
+`case.matrix.sender-binding.record` is a separate Case-scoped guarded
+operation requiring verified native authority and current Case policy
+membership. The writer checks current Case and Request versions and the exact
+policy reference. Either issue an exact recipient route binding or revoke its
+current revision. An issue selects the immutable directory revision, route,
+recipient Entity, source homeserver IRI, room, Matrix user ID, response schema and
+effective interval in milliseconds. A role-only route requires one explicit
+member Entity. A route with an explicit recipient requires that same Entity.
+
+The owner artifact retains each revision and the exact previous ref. Updates
+compare with the current ref in the same transaction, so a superseded or
+revoked binding remains readable without authorizing new evidence. The
+recorded Matrix sender and native owner subject have separate fields. The
+owner exposes exact artifact reads via `case.object.read` and exact original
+results via `command.result.get` when the scope includes this operation.
+Generic source publication cannot create an owner binding.
+
+The binding creates no Matrix send, delivery, response evidence, review or
+release. Evidence admission still needs a trusted Matrix event observation
+that joins the exact room, sender and reply relation to a retained dispatch
+intent and committed acknowledgement. Admission must also recheck current
+Case policy and source-event replay protection. Review has its own authority. Native issuer and receiver descriptors for
+binding publication need their own qualified deployment.
+
 ## Replacement and recovery
 
 `case.plan.replacement.prepare` retains one conditional business decision and

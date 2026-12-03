@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 from .contracts import Resource, MAX_VERSION, canonical, identifier, load_json
 from .errors import ServiceError
+from . import matrix_sender_binding as matrix
 from .procedure_origin import GENERATED_PROPOSAL, validate_origin, validate_runtime_support
 from .runtime_port import runtime_id, validate_type, json_value
 from .store_identity import _uuid
@@ -17,6 +18,7 @@ BASE_FIELDS = frozenset(('schema','request_id','operation','expected_store','res
 COMMON = frozenset(('decision_id','request_version','policy_ref','review_refs','reason','valid_until'))
 PAYLOADS = {
     'case.execution-map.publish': frozenset(('request_version','content')),
+    matrix.OPERATION: matrix.ISSUE_FIELDS | matrix.REVOKE_FIELDS,
     'case.source.publish': frozenset(('request_version','kind','body')),
     'case.plan.proposal.publish': frozenset(('request_version','content')),
     GENERATED_PROPOSAL: frozenset(('request_version', 'content', 'procedure_origin', 'runtime_support')),
@@ -117,7 +119,8 @@ class GuardedCommand:
         store,resource,p=value['expected_store'],value['resource'],value['payload']
         if (not isinstance(store,dict) or set(store)!={'store_id','dataset_epoch'} or any(not _uuid(store[k]) for k in store)
                 or not isinstance(resource,dict) or set(resource)!={'kind','id'} or resource['kind']!='Case' or not identifier(resource['id'])
-                or not isinstance(p,dict) or set(p)!=PAYLOADS[value['operation']]):invalid()
+                or not isinstance(p,dict)
+                or value['operation'] != matrix.OPERATION and set(p)!=PAYLOADS[value['operation']]):invalid()
         json_value(p)
         for key in ('decision_id','release_id','plan_id','intent_id','old_release_id','old_plan_id','review_id','requirement_id','event_id'):
             if key in p and not identifier(p[key]):invalid()
@@ -132,7 +135,9 @@ class GuardedCommand:
             if key in p:refs(p[key])
         if 'reason' in p and not text(p['reason'],4096):invalid()
         if 'valid_until' in p:timestamp(p['valid_until'])
-        if value['operation']=='case.source.publish':
+        if value['operation'] == matrix.OPERATION:
+            matrix.validate_payload(p)
+        elif value['operation']=='case.source.publish':
             if p['kind'] not in ('original','sop','knowledge-base'):invalid()
         elif value['operation']=='case.execution-map.publish':
             from .execution_maps import validate_content
