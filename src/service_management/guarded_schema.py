@@ -4,6 +4,7 @@ from functools import lru_cache
 from .contracts import _closed,command_schema as legacy_command_schema,result_schema as legacy_result_schema,MAX_VERSION
 from .integration_schema import ID,RID,HASH,PIN,TEXT
 from .guarded_contracts import PAYLOADS,OPERATIONS
+from . import case_matrix_evidence as matrix_evidence
 from . import matrix_sender_binding as matrix
 from . import recipient_directory_admission as directories
 from .procedure_origin import GENERATED_PROPOSAL, origin_schema, runtime_support_schema
@@ -53,6 +54,7 @@ def command_v2_schema():
     payloads={
       'case.execution-map.publish':_closed({'request_version':POS,'content':_execution_map_content_schema()}),
       matrix.OPERATION: matrix.payload_schema(ref, POS, ID, IRI, HASH, TEXT),
+      **matrix_evidence.payload_schemas(ref, POS, ID, IRI, HASH),
       directories.OPERATION: _closed({'request_version': POS, 'policy_ref': ref, 'previous_ref': nullable(ref),
                                        'content': _profile_schema(directories.DIRECTORY_SCHEMA)}),
       'case.source.publish':_closed({'request_version':POS,'kind':{'enum':['original','sop','knowledge-base']},'body':{}}),

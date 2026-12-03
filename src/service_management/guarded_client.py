@@ -7,6 +7,7 @@ from .store_identity import _uuid
 StrictValidator=validators.extend(Draft202012Validator,type_checker=Draft202012Validator.TYPE_CHECKER.redefine("integer",lambda checker,value:type(value) is int))
 from .contracts import canonical
 from .guarded_contracts import GuardedCommand
+from . import case_matrix_evidence as matrix_evidence
 from . import matrix_sender_binding as matrix
 from . import recipient_directory_admission as directories
 from .guarded_schema import result_v2_schema
@@ -86,6 +87,16 @@ def validate_result(action,result):
                 or (previous is not None and (value['object_id'] != previous['object_id']
                     or value['canonical_version'] != previous['canonical_version'] + 1))):
             raise ValueError('Recipient directory publication result mismatch')
+    if op in (matrix_evidence.DELIVERY, matrix_evidence.RESPONSE):
+        value = result['artifact_ref']
+        if (result['authority']['mode'] != 'verified_call' or value is None
+                or value['schema_id'] != matrix_evidence.SOURCE_SCHEMA or value['canonical_version'] != 1
+                or case['version'] != action.expected_version or request['version'] != p['request_version']
+                or (op == matrix_evidence.RESPONSE
+                    and value['canonical_id'] != matrix_evidence.event_artifact_id(p['source_event']))
+                or any(result[key] is not None for key in ('release', 'plan_ref', 'replacement_intent', 'review_ref',
+                                                           'decision_ref', 'supersession_ref', 'admission_observation'))):
+            raise ValueError('Matrix evidence result mismatch')
     if op=='case.execution-map.publish':
         from .execution_map_profile import ExecutionMapProfile
         value=result['artifact_ref']

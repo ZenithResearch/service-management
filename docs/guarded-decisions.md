@@ -149,11 +149,37 @@ results via `command.result.get` when the scope includes this operation.
 Generic source publication cannot create an owner binding.
 
 The binding creates no Matrix send, delivery, response evidence, review or
-release. Evidence admission still needs a trusted Matrix event observation
-that joins the exact room, sender and reply relation to a retained dispatch
-intent and committed acknowledgement. Admission must also recheck current
-Case policy and source-event replay protection. Review has its own authority. Native issuer and receiver descriptors for
-binding publication need their own qualified deployment.
+release. The dedicated evidence operations check the currently authorized
+binding. Native issuer and receiver descriptors require their own qualified
+deployment.
+
+## Case Matrix delivery and reply evidence
+
+`case.matrix.delivery.record` takes the exact Case policy and Request version,
+selected release ID, Frank delivery ID and intent digest. Service reads the
+acknowledged journal entry through its configured `FrankAckReader` and checks
+the canonical intent, release, plan, node, route, message and correlation.
+The full Service store identity includes the activation ID. The exact
+sender binding and directory revision must still be current. A delivery
+acknowledgement creates only an immutable, Case-scoped delivery artifact.
+
+`case.matrix.response.record` takes the exact Case policy and Request version,
+retained delivery artifact and Matrix source event ID, room and homeserver
+IRI. Service independently re-reads the same committed Frank acknowledgement
+and verifies the original Matrix message through its configured
+`MatrixEventReader`. That port authenticates the exact event and preserves its
+server sender, room, ID, timestamp and reply metadata through decryption.
+Service checks the exact reply-to delivery event, bound sender, source scope,
+route validity, original correlation and offline result schema pin. It
+rechecks current native authority and Case policy in the writer after the
+provider reads. The response artifact links the original delivery.
+
+The event key covers the exact homeserver, room and event ID across Cases and
+across both evidence roles. An exact retry returns its original artifact.
+A fresh request cannot claim an already retained event. The caller only
+provides selectors. Review acceptance, closure, outbound delivery and
+requester replies retain their separate authority paths. Deployments must
+configure the trusted read ports and native descriptors explicitly.
 
 ## Replacement and recovery
 

@@ -58,6 +58,8 @@
       "enum": [
         "case.close",
         "case.execution-map.publish",
+        "case.matrix.delivery.record",
+        "case.matrix.response.record",
         "case.matrix.sender-binding.record",
         "case.plan.approve-and-release",
         "case.plan.generated-proposal.publish",

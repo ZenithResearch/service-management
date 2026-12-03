@@ -5,6 +5,7 @@ import json
 import uuid
 
 from . import guarded_storage as gs
+from . import case_matrix_evidence as matrix_evidence
 from . import matrix_sender_binding as matrix
 from . import recipient_directory_admission as directories
 from .contracts import canonical
@@ -198,6 +199,8 @@ class GuardedService:
             if command.operation=='case.execution-map.publish':return self._publish_execution_map(command,evidence)
             if command.operation == directories.OPERATION:
                 return self._publish_recipient_directory(command, evidence)
+            if command.operation in (matrix_evidence.DELIVERY, matrix_evidence.RESPONSE):
+                return self._record_matrix_evidence(command, evidence)
             if command.operation == matrix.OPERATION:
                 return self._record_matrix_sender_binding(command, evidence)
             if command.operation == GENERATED_PROPOSAL:
@@ -820,6 +823,90 @@ class GuardedService:
                 command_digest=command.digest, observed_at=iso(now),
             )
             return self._result(tx, command, actor, now, context, case, entity=entity, artifact_ref=artifact)
+
+        return self.s.storage.transact(commit)
+
+    def _record_matrix_evidence(self, command, evidence):
+        payload = command.payload
+        response = command.operation == matrix_evidence.RESPONSE
+        repository = self.s.semantic_repository
+
+        def inspect(tx):
+            actor, _, prior = self._authority(tx, command, evidence)
+            if actor.mode != 'verified_call':
+                raise ServiceError('forbidden')
+            if prior is not None:
+                return prior, None, None, None
+            context = self._context(tx, command)
+            self._entity(context[3], actor.subject)
+            if response:
+                retained = matrix_evidence.load_delivery(repository, tx._connection, context[0].id, payload['delivery_ref'])
+                ack = retained['observation']['ack']
+                source = payload['source_event']
+                if any(source[key] != ack[key] for key in ('homeserver_id', 'room_id')) or source['event_id'] == ack['event_id']:
+                    raise ServiceError('forbidden')
+                release_id = retained['release_id']
+            else:
+                retained = None
+                release_id = payload['release_id']
+            matrix_evidence.selected_release(tx, context, release_id)
+            return None, actor.subject, context, retained
+
+        prior, subject, context, retained = self.s.storage.transact(inspect)
+        if prior is not None:
+            return prior
+
+        if response and not callable(getattr(self.s.matrix_event_reader, 'read_event', None)):
+            raise ServiceError('unsupported_capability')
+        selector = retained['observation']['ack'] if response else payload
+        case_ref = context[4]
+        observation = matrix_evidence.read_ack(self.s.frank_ack_reader, delivery_id=selector['delivery_id'],
+                                               intent_sha256=selector['intent_sha256'], subject=subject, case_ref=case_ref)
+        if response and observation != retained['observation']:
+            raise ServiceError('runtime_contract')
+        event = (matrix_evidence.read_event(self.s.matrix_event_reader, source_event=payload['source_event'],
+                                            subject=subject, case_ref=case_ref) if response else None)
+
+        def commit(tx):
+            actor, now, prior = self._authority(tx, command, evidence)
+            if actor.mode != 'verified_call' or actor.subject != subject:
+                raise ServiceError('forbidden')
+            if prior is not None:
+                return prior
+            current = self._context(tx, command)
+            case, _, policy, policy_data, current_case_ref, request_ref = current
+            entity = self._entity(policy_data, actor.subject)
+            if (current_case_ref, request_ref) != context[4:]:
+                raise ServiceError('version_conflict')
+            metadata = self.s.storage.identity.guard(tx._connection, required=True)
+            store = {key: getattr(metadata, key) for key in ('store_id', 'dataset_epoch', 'activation_id')}
+            scope, ack = observation['intent']['owner_scope'], observation['ack']
+            release_id = retained['release_id'] if response else payload['release_id']
+            release = matrix_evidence.selected_release(tx, current, release_id)
+            now_ms = int(now * 1000)
+            matrix_evidence.check_owner_scope(repository, tx, current, store=store, release=release,
+                                              observation=observation, now_ms=now_ms)
+            source = payload['source_event'] if response else {key: ack[key] for key in matrix_evidence.SOURCE_EVENT_FIELDS}
+            references = [scope['proposal_ref'], scope['route']['directory_ref'], scope['route']['sender_binding_ref']]
+            body = {
+                'schema': matrix_evidence.RESPONSE_SCHEMA if response else matrix_evidence.DELIVERY_SCHEMA,
+                'case_ref': case_ref, 'request_ref': request_ref, 'policy_ref': policy, 'release_id': release_id,
+                'plan_ref': scope['plan_ref'], 'source_event': source, 'owner_subject': actor.subject,
+                'owner_entity': entity, 'native_command_digest': command.digest,
+            }
+            if response:
+                if matrix_evidence.load_delivery(repository, tx._connection, case.id, payload['delivery_ref']) != retained:
+                    raise ServiceError('version_conflict')
+                body.update(delivery_ref=payload['delivery_ref'], event_observation=event,
+                            result=matrix_evidence.check_response(repository, source=source, observation=observation,
+                                                                  event_observation=event, now_ms=now_ms))
+                references.append(payload['delivery_ref'])
+            else:
+                body['observation'] = observation
+            self.s._admit_replay(tx, command, actor)
+            artifact = matrix_evidence.publish_event(repository, tx._connection, source=source, case_id=case.id,
+                                                     body=body, references=references, observed_at=iso(now))
+            return self._result(tx, command, actor, now, current, case, entity=entity, artifact_ref=artifact)
 
         return self.s.storage.transact(commit)
 

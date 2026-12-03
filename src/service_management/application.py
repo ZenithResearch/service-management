@@ -7,6 +7,7 @@ from typing import Callable
 
 from .authority import AuthorityVerifier, DenyAllVerifier, LocalDevUntrustedVerifier, VerifiedCall, authorize
 from .contracts import Command
+from .case_matrix_evidence import FrankAckReader, MatrixEventReader
 from .domain import Case, ServiceRequest
 from .errors import ServiceError
 from .ports import Transaction, UnitOfWork
@@ -22,7 +23,9 @@ class Service:
                  environment: str = "production", allow_local_dev_untrusted: bool = False,
                  clock: Callable[[], float] = time.time, runtime: RuntimeClient | None = None,
                  projection=None, read_verifier=None, semantic_repository=None,
-                 procedure_origin_reader: ProcedureOriginReader | None = None):
+                 procedure_origin_reader: ProcedureOriginReader | None = None,
+                 frank_ack_reader: FrankAckReader | None = None,
+                 matrix_event_reader: MatrixEventReader | None = None):
         if environment not in {"production", "development", "test"}:
             raise ValueError("unknown environment")
         if environment == "production" and allow_local_dev_untrusted:
@@ -33,6 +36,8 @@ class Service:
         self.read_verifier = read_verifier
         self.semantic_repository = semantic_repository
         self.procedure_origin_reader = procedure_origin_reader
+        self.frank_ack_reader = frank_ack_reader
+        self.matrix_event_reader = matrix_event_reader
         if semantic_repository is not None:
             self.storage.register_precommit_validator(semantic_repository.validate_pending,canonical_validator=semantic_repository.validate_projection)
         self.allow_local_dev, self.clock = allow_local_dev_untrusted, clock
