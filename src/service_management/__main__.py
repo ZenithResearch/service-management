@@ -24,6 +24,8 @@ def main():
     parser.add_argument("--read-scope-policy", help="absolute owner-private service.scoped-read-policy.v1 file")
     parser.add_argument("--semantic-root",help="already-enabled private authoritative semantic object root")
     parser.add_argument("--guarded-store",help="explicit JSON Service store_id/dataset_epoch/activation_id binding for guarded commands")
+    parser.add_argument("--procedure-origin-config", help="absolute owner-private Procedure publication read selection")
+    parser.add_argument("--procedure-origin-config-sha256", help="reviewed SHA-256 of Procedure publication read selection")
     parser.add_argument("--runtime-store",help="explicit JSON Runtime store_id/dataset_epoch/activation_id binding")
     parser.add_argument("--runtime-endpoint", help="explicit credential-free public runtime origin")
     parser.add_argument("--projection-database", help="separate disposable service progress store")
@@ -46,6 +48,9 @@ def main():
         parser.error("scoped reads require native receiver verification and required dataset identity")
     if args.guarded_store and not all(native):
         parser.error("guarded activation requires native receiver verification")
+    procedure_origin = (args.procedure_origin_config, args.procedure_origin_config_sha256)
+    if any(procedure_origin) and (not all(procedure_origin) or not args.guarded_store or not args.runtime_store):
+        parser.error("Procedure publication reads require an exact guarded Service and Runtime selection")
     runtime_native = (args.runtime_wallet_command, args.runtime_wallet_command_sha256,
                       args.runtime_wallet_configuration, args.runtime_wallet_configuration_sha256)
     if any(runtime_native) and (not all(runtime_native) or not args.runtime_endpoint
@@ -70,13 +75,17 @@ def main():
         ) if all(runtime_native) else None
         runtime_store=json.loads(args.runtime_store) if args.runtime_store else None
         guarded_store=json.loads(args.guarded_store) if args.guarded_store else None
+        procedure_origin_reader = None
+        if all(procedure_origin):
+            from .owner_procedure_reader import load_procedure_origin_reader
+            procedure_origin_reader = load_procedure_origin_reader(*procedure_origin, timeout=args.runtime_timeout)
         config = CompositionConfig(args.database,semantic_root=args.semantic_root,runtime_store=runtime_store, identity_mode=args.identity_mode, environment=args.environment, local_dev_untrusted=args.local_dev_untrusted,
             guarded_store=guarded_store, require_guarded_activation=all(native),
             runtime_endpoint=args.runtime_endpoint, projection_database=args.projection_database, poll_runtime=args.poll_runtime,
             rebuild_projection=args.rebuild_projection, poll_interval=args.poll_interval, max_backoff=args.max_backoff,
             batch_size=args.batch_size, projection_pages=args.projection_pages, runtime_timeout=args.runtime_timeout)
         application = build_application(config, inbound_verifier=inbound, read_verifier=read_verifier,
-                                        runtime_authority=runtime_authority)
+                                        runtime_authority=runtime_authority, procedure_origin_reader=procedure_origin_reader)
     except (OSError, ValueError, TypeError, KeyError, ServiceError):
         parser.error("invalid service-owned composition or authority configuration")
     server = make_server(application.ingress, port=args.port)

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Compose the exact Runtime Procedure publication read in the Service owner — scope proposal provenance verification to one reviewed native actor, Case and Procedure source.
 - Pin guarded Service commands to a reviewed Store, dataset epoch and activation — fence old writers across a same-epoch ownership transition.
 - Retain Matrix delivery acknowledgements and authenticated Case replies as distinct evidence — bind both to the exact released plan, recipient route and current owner authority.
 - Discover generated proposals within the exact visible Case — retain historical proposals and verify their owner evidence before offering them for initial release review.
