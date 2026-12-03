@@ -5,6 +5,7 @@ from .contracts import _closed,command_schema as legacy_command_schema,result_sc
 from .integration_schema import ID,RID,HASH,PIN,TEXT
 from .guarded_contracts import PAYLOADS,OPERATIONS
 from . import matrix_sender_binding as matrix
+from . import recipient_directory_admission as directories
 from .procedure_origin import GENERATED_PROPOSAL, origin_schema, runtime_support_schema
 from .schema_export import portable_schema
 
@@ -52,6 +53,8 @@ def command_v2_schema():
     payloads={
       'case.execution-map.publish':_closed({'request_version':POS,'content':_execution_map_content_schema()}),
       matrix.OPERATION: matrix.payload_schema(ref, POS, ID, IRI, HASH, TEXT),
+      directories.OPERATION: _closed({'request_version': POS, 'policy_ref': ref, 'previous_ref': nullable(ref),
+                                       'content': _profile_schema(directories.DIRECTORY_SCHEMA)}),
       'case.source.publish':_closed({'request_version':POS,'kind':{'enum':['original','sop','knowledge-base']},'body':{}}),
       'case.plan.proposal.publish':_closed({'request_version':POS,'content':_handling()}),
       GENERATED_PROPOSAL: _closed({'request_version': POS, 'content': _handling(), 'procedure_origin': origin_schema(),

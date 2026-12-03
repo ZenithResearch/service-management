@@ -2534,6 +2534,593 @@
                             "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
                           },
                           "operation": {
+                            "const": "case.recipient-directory.publish"
+                          },
+                          "expected_store": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "store_id",
+                              "dataset_epoch"
+                            ],
+                            "properties": {
+                              "store_id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "dataset_epoch": {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            }
+                          },
+                          "resource": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "kind",
+                              "id"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "Case"
+                              },
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                              }
+                            }
+                          },
+                          "expected_version": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "payload": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "request_version",
+                              "policy_ref",
+                              "previous_ref",
+                              "content"
+                            ],
+                            "properties": {
+                              "request_version": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "policy_ref": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "sha256",
+                                  "schema_sha256",
+                                  "context_sha256",
+                                  "definition_set_digest",
+                                  "profile_sha256",
+                                  "object_id",
+                                  "schema_id",
+                                  "context_id",
+                                  "profile_id",
+                                  "schema",
+                                  "store_id",
+                                  "dataset_epoch",
+                                  "object_revision",
+                                  "canonical_version",
+                                  "byte_length",
+                                  "canonical_id",
+                                  "object_type"
+                                ],
+                                "properties": {
+                                  "sha256": {
+                                    "type": "string",
+                                    "pattern": "^[a-f0-9]{64}$"
+                                  },
+                                  "schema_sha256": {
+                                    "type": "string",
+                                    "pattern": "^[a-f0-9]{64}$"
+                                  },
+                                  "context_sha256": {
+                                    "type": "string",
+                                    "pattern": "^[a-f0-9]{64}$"
+                                  },
+                                  "definition_set_digest": {
+                                    "type": "string",
+                                    "pattern": "^[a-f0-9]{64}$"
+                                  },
+                                  "profile_sha256": {
+                                    "type": "string",
+                                    "pattern": "^[a-f0-9]{64}$"
+                                  },
+                                  "object_id": {
+                                    "type": "string",
+                                    "format": "iri",
+                                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                  },
+                                  "schema_id": {
+                                    "type": "string",
+                                    "format": "iri",
+                                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                  },
+                                  "context_id": {
+                                    "type": "string",
+                                    "format": "iri",
+                                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                  },
+                                  "profile_id": {
+                                    "type": "string",
+                                    "format": "iri",
+                                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                  },
+                                  "schema": {
+                                    "const": "service.object-ref.v1"
+                                  },
+                                  "store_id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "dataset_epoch": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "object_revision": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "canonical_version": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "byte_length": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "canonical_id": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                                  },
+                                  "object_type": {
+                                    "enum": [
+                                      "https://zenith-research.ca/ontology/terms/Request",
+                                      "https://zenith-research.ca/ontology/terms/Case",
+                                      "https://zenith-research.ca/ontology/terms/CasePlan",
+                                      "https://zenith-research.ca/ontology/terms/Artifact"
+                                    ]
+                                  }
+                                }
+                              },
+                              "previous_ref": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                      "sha256",
+                                      "schema_sha256",
+                                      "context_sha256",
+                                      "definition_set_digest",
+                                      "profile_sha256",
+                                      "object_id",
+                                      "schema_id",
+                                      "context_id",
+                                      "profile_id",
+                                      "schema",
+                                      "store_id",
+                                      "dataset_epoch",
+                                      "object_revision",
+                                      "canonical_version",
+                                      "byte_length",
+                                      "canonical_id",
+                                      "object_type"
+                                    ],
+                                    "properties": {
+                                      "sha256": {
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                      },
+                                      "schema_sha256": {
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                      },
+                                      "context_sha256": {
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                      },
+                                      "definition_set_digest": {
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                      },
+                                      "profile_sha256": {
+                                        "type": "string",
+                                        "pattern": "^[a-f0-9]{64}$"
+                                      },
+                                      "object_id": {
+                                        "type": "string",
+                                        "format": "iri",
+                                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                      },
+                                      "schema_id": {
+                                        "type": "string",
+                                        "format": "iri",
+                                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                      },
+                                      "context_id": {
+                                        "type": "string",
+                                        "format": "iri",
+                                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                      },
+                                      "profile_id": {
+                                        "type": "string",
+                                        "format": "iri",
+                                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                      },
+                                      "schema": {
+                                        "const": "service.object-ref.v1"
+                                      },
+                                      "store_id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "dataset_epoch": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "object_revision": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "canonical_version": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "byte_length": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "canonical_id": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                                      },
+                                      "object_type": {
+                                        "enum": [
+                                          "https://zenith-research.ca/ontology/terms/Request",
+                                          "https://zenith-research.ca/ontology/terms/Case",
+                                          "https://zenith-research.ca/ontology/terms/CasePlan",
+                                          "https://zenith-research.ca/ontology/terms/Artifact"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "content": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "additionalProperties": false,
+                                "properties": {
+                                  "directory_id": {
+                                    "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+                                    "type": "string"
+                                  },
+                                  "entities": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "iri": {
+                                          "format": "iri",
+                                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                                          "type": "string"
+                                        },
+                                        "type": {
+                                          "enum": [
+                                            "zn:Entity",
+                                            "zn:Person",
+                                            "zn:Agent"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "iri",
+                                        "type"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 500,
+                                    "minItems": 0,
+                                    "type": "array"
+                                  },
+                                  "roles": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "entities": {
+                                          "items": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "iri": {
+                                                "format": "iri",
+                                                "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                                                "type": "string"
+                                              },
+                                              "type": {
+                                                "enum": [
+                                                  "zn:Entity",
+                                                  "zn:Person",
+                                                  "zn:Agent"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "iri",
+                                              "type"
+                                            ],
+                                            "type": "object"
+                                          },
+                                          "maxItems": 128,
+                                          "minItems": 1,
+                                          "type": "array"
+                                        },
+                                        "role_id": {
+                                          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "role_id",
+                                        "entities"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 500,
+                                    "minItems": 0,
+                                    "type": "array"
+                                  },
+                                  "routes": {
+                                    "items": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "destination": {
+                                          "maxLength": 4096,
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "recipient": {
+                                          "anyOf": [
+                                            {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "iri": {
+                                                  "format": "iri",
+                                                  "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                                                  "type": "string"
+                                                },
+                                                "type": {
+                                                  "enum": [
+                                                    "zn:Entity",
+                                                    "zn:Person",
+                                                    "zn:Agent"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "iri",
+                                                "type"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "response_schema": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "id": {
+                                              "format": "iri",
+                                              "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                                              "type": "string"
+                                            },
+                                            "sha256": {
+                                              "pattern": "^[a-f0-9]{64}$",
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "id",
+                                            "sha256"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "role_id": {
+                                          "anyOf": [
+                                            {
+                                              "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "route_id": {
+                                          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+                                          "type": "string"
+                                        },
+                                        "transport": {
+                                          "enum": [
+                                            "matrix",
+                                            "local-subagent"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "route_id",
+                                        "transport",
+                                        "recipient",
+                                        "role_id",
+                                        "destination",
+                                        "response_schema"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "maxItems": 500,
+                                    "minItems": 0,
+                                    "type": "array"
+                                  },
+                                  "source_refs": {
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "sha256",
+                                        "schema_sha256",
+                                        "context_sha256",
+                                        "definition_set_digest",
+                                        "profile_sha256",
+                                        "object_id",
+                                        "schema_id",
+                                        "context_id",
+                                        "profile_id",
+                                        "schema",
+                                        "store_id",
+                                        "dataset_epoch",
+                                        "object_revision",
+                                        "canonical_version",
+                                        "byte_length",
+                                        "canonical_id",
+                                        "object_type"
+                                      ],
+                                      "properties": {
+                                        "sha256": {
+                                          "type": "string",
+                                          "pattern": "^[a-f0-9]{64}$"
+                                        },
+                                        "schema_sha256": {
+                                          "type": "string",
+                                          "pattern": "^[a-f0-9]{64}$"
+                                        },
+                                        "context_sha256": {
+                                          "type": "string",
+                                          "pattern": "^[a-f0-9]{64}$"
+                                        },
+                                        "definition_set_digest": {
+                                          "type": "string",
+                                          "pattern": "^[a-f0-9]{64}$"
+                                        },
+                                        "profile_sha256": {
+                                          "type": "string",
+                                          "pattern": "^[a-f0-9]{64}$"
+                                        },
+                                        "object_id": {
+                                          "type": "string",
+                                          "format": "iri",
+                                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                        },
+                                        "schema_id": {
+                                          "type": "string",
+                                          "format": "iri",
+                                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                        },
+                                        "context_id": {
+                                          "type": "string",
+                                          "format": "iri",
+                                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                        },
+                                        "profile_id": {
+                                          "type": "string",
+                                          "format": "iri",
+                                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                        },
+                                        "schema": {
+                                          "const": "service.object-ref.v1"
+                                        },
+                                        "store_id": {
+                                          "type": "string",
+                                          "format": "uuid"
+                                        },
+                                        "dataset_epoch": {
+                                          "type": "string",
+                                          "format": "uuid"
+                                        },
+                                        "object_revision": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "canonical_version": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "byte_length": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "canonical_id": {
+                                          "type": "string",
+                                          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                                        },
+                                        "object_type": {
+                                          "enum": [
+                                            "https://zenith-research.ca/ontology/terms/Request",
+                                            "https://zenith-research.ca/ontology/terms/Case",
+                                            "https://zenith-research.ca/ontology/terms/CasePlan",
+                                            "https://zenith-research.ca/ontology/terms/Artifact"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "maxItems": 128,
+                                    "minItems": 0,
+                                    "type": "array"
+                                  }
+                                },
+                                "required": [
+                                  "directory_id",
+                                  "source_refs",
+                                  "entities",
+                                  "roles",
+                                  "routes"
+                                ],
+                                "type": "object"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "schema",
+                          "request_id",
+                          "operation",
+                          "expected_store",
+                          "resource",
+                          "expected_version",
+                          "payload"
+                        ],
+                        "properties": {
+                          "schema": {
+                            "const": "service.command.v2"
+                          },
+                          "request_id": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                          },
+                          "operation": {
                             "const": "case.source.publish"
                           },
                           "expected_store": {

@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from .contracts import Resource, MAX_VERSION, canonical, identifier, load_json
 from .errors import ServiceError
 from . import matrix_sender_binding as matrix
+from . import recipient_directory_admission as directories
 from .procedure_origin import GENERATED_PROPOSAL, validate_origin, validate_runtime_support
 from .runtime_port import runtime_id, validate_type, json_value
 from .store_identity import _uuid
@@ -19,6 +20,7 @@ COMMON = frozenset(('decision_id','request_version','policy_ref','review_refs','
 PAYLOADS = {
     'case.execution-map.publish': frozenset(('request_version','content')),
     matrix.OPERATION: matrix.ISSUE_FIELDS | matrix.REVOKE_FIELDS,
+    directories.OPERATION: frozenset(('request_version', 'policy_ref', 'previous_ref', 'content')),
     'case.source.publish': frozenset(('request_version','kind','body')),
     'case.plan.proposal.publish': frozenset(('request_version','content')),
     GENERATED_PROPOSAL: frozenset(('request_version', 'content', 'procedure_origin', 'runtime_support')),
@@ -137,6 +139,9 @@ class GuardedCommand:
         if 'valid_until' in p:timestamp(p['valid_until'])
         if value['operation'] == matrix.OPERATION:
             matrix.validate_payload(p)
+        elif value['operation'] == directories.OPERATION:
+            if not isinstance(p['content'], dict) or not identifier(p['content'].get('directory_id')):invalid()
+            if p['previous_ref'] is not None:ref_shape(p['previous_ref'])
         elif value['operation']=='case.source.publish':
             if p['kind'] not in ('original','sop','knowledge-base'):invalid()
         elif value['operation']=='case.execution-map.publish':

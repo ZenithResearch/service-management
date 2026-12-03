@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Publish an owner-approved, Case-scoped recipient directory — retain the exact source, approved route definitions and immutable predecessor ref.
 - Record exact Case-scoped Matrix sender bindings — preserve owner-reviewed Entity routes and allow explicit supersession and revocation.
 - Compose native v2 reads with a separate owner-private visibility policy
   bound to the current Store, epoch and activation. Original-result recovery

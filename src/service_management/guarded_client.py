@@ -6,6 +6,7 @@ StrictValidator=validators.extend(Draft202012Validator,type_checker=Draft202012V
 from .contracts import canonical
 from .guarded_contracts import GuardedCommand
 from . import matrix_sender_binding as matrix
+from . import recipient_directory_admission as directories
 from .guarded_schema import result_v2_schema
 from .procedure_origin import GENERATED_PROPOSAL
 from .semantic_profile import ZN
@@ -71,6 +72,18 @@ def validate_result(action,result):
                 or (previous is not None and (value['object_id'] != previous['object_id']
                     or value['canonical_version'] != previous['canonical_version'] + 1))):
             raise ValueError('Matrix sender binding result mismatch')
+    if op == directories.OPERATION:
+        value, previous = result['artifact_ref'], p['previous_ref']
+        if (result['authority']['mode'] != 'verified_call' or value is None
+                or value['schema_id'] != directories.DIRECTORY_SCHEMA
+                or value['canonical_id'] != directories.directory_id(case['id'], p['content'])
+                or case['version'] != action.expected_version or request['version'] != p['request_version']
+                or any(result[key] is not None for key in ('release', 'plan_ref', 'replacement_intent', 'review_ref',
+                                                           'decision_ref', 'supersession_ref', 'admission_observation'))
+                or (previous is None and value['canonical_version'] != 1)
+                or (previous is not None and (value['object_id'] != previous['object_id']
+                    or value['canonical_version'] != previous['canonical_version'] + 1))):
+            raise ValueError('Recipient directory publication result mismatch')
     if op=='case.execution-map.publish':
         from .execution_map_profile import ExecutionMapProfile
         value=result['artifact_ref']

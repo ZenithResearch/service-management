@@ -67,6 +67,7 @@
         "case.plan.replacement.advance",
         "case.plan.replacement.prepare",
         "case.plan.replacement.reauthorize",
+        "case.recipient-directory.publish",
         "case.release.reconcile",
         "case.review.record",
         "case.source.publish"

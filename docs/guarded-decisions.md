@@ -107,6 +107,28 @@ Start action. Clearing a pointer cannot erase its original release/history slot.
 The v1 handoff shape/source is preserved; the guarded event ID includes the
 persistent Service store and dataset epoch to prevent equal local-ID collisions.
 
+## Case-scoped recipient-directory publication
+
+`case.recipient-directory.publish` is a distinct Case-scoped native owner
+operation. It requires current verified Case policy membership and exact Case,
+Request and policy revisions. The payload provides the full existing
+`recipient-directory.v1` content, the Request version, exact policy ref and
+either a null `previous_ref` for first publication or the exact current ref
+for a successor. Every content source ref must already be scoped to this Case.
+
+The owner stores the authored content unchanged. The artifact identity is
+qualified by the Case and the authored directory ID. Updating it publishes a
+new immutable revision of that same logical directory. Other directories,
+existing handling plans and sender bindings keep their exact refs.
+
+An exact `case.object.read` returns the directory and its hash-bound
+owner admission provenance. The provenance records the exact Case, Request,
+policy, predecessor, content digest, command digest, and verified native owner
+subject and Entity. An independently authorized `command.result.get` can
+recover the exact original result after a successor exists. A generic source
+body cannot publish a directory or confer owner authority. Publication creates
+no dispatch, response evidence, review, or release.
+
 ## Case-scoped Matrix sender binding
 
 `case.matrix.sender-binding.record` is a separate Case-scoped guarded
