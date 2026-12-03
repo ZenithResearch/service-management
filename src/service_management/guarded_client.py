@@ -6,6 +6,7 @@ StrictValidator=validators.extend(Draft202012Validator,type_checker=Draft202012V
 from .contracts import canonical
 from .guarded_contracts import GuardedCommand
 from .guarded_schema import result_v2_schema
+from .procedure_origin import GENERATED_PROPOSAL
 from .semantic_profile import ZN
 
 
@@ -51,7 +52,11 @@ def validate_result(action,result):
     if op.startswith('case.plan.replacement.') and intent is None:raise ValueError('missing guarded replacement receipt')
     if op=='case.close' and (case['state']!='closed' or case['closure_resolution']!=p['resolution'] or result['decision_ref'] is None):raise ValueError('guarded closure mismatch')
     if op=='case.review.record' and (result['review_ref'] is None or result['review_ref']['canonical_id']!=p['review_id'] or release is not None):raise ValueError('guarded review mismatch')
-    if op in ('case.source.publish','case.plan.proposal.publish','case.plan.manifest.prepare','case.execution-map.publish') and (result['artifact_ref'] is None or release is not None):raise ValueError('guarded publication mismatch')
+    if op in ('case.source.publish','case.plan.proposal.publish','case.plan.manifest.prepare','case.execution-map.publish',GENERATED_PROPOSAL) and (result['artifact_ref'] is None or release is not None):raise ValueError('guarded publication mismatch')
+    if op == GENERATED_PROPOSAL and (case['version'] != action.expected_version
+            or request['version'] != p['request_version']
+            or any(result[key] is not None for key in ('replacement_intent', 'review_ref', 'decision_ref', 'supersession_ref', 'admission_observation'))):
+        raise ValueError('generated proposal publication mismatch')
     if op=='case.execution-map.publish':
         from .execution_map_profile import ExecutionMapProfile
         value=result['artifact_ref']

@@ -4,6 +4,7 @@ from functools import lru_cache
 from .contracts import _closed,command_schema as legacy_command_schema,result_schema as legacy_result_schema,MAX_VERSION
 from .integration_schema import ID,RID,HASH,PIN,TEXT
 from .guarded_contracts import PAYLOADS,OPERATIONS
+from .procedure_origin import GENERATED_PROPOSAL, origin_schema
 from .schema_export import portable_schema
 
 POS={'type':'integer','minimum':1,'maximum':MAX_VERSION}
@@ -51,6 +52,7 @@ def command_v2_schema():
       'case.execution-map.publish':_closed({'request_version':POS,'content':_execution_map_content_schema()}),
       'case.source.publish':_closed({'request_version':POS,'kind':{'enum':['original','sop','knowledge-base']},'body':{}}),
       'case.plan.proposal.publish':_closed({'request_version':POS,'content':_handling()}),
+      GENERATED_PROPOSAL: _closed({'request_version': POS, 'content': _handling(), 'procedure_origin': origin_schema()}),
       'case.plan.manifest.prepare':_closed({'request_version':POS,'runtime_store':STORE,'pin':PIN}),
       'case.release.reconcile':_closed({'event_id':ID,'runtime_store':STORE}),
       'case.review.record':_closed({'review_id':ID,'request_version':POS,'policy_ref':ref,'purpose':{'enum':['plan','closure']},'proposal_ref':nullable(ref),'resolution':nullable({'type':'string','minLength':1,'maxLength':8192}),'requirement_id':ID,'outcome':{'enum':['accepted','rejected']},'evidence_refs':arr(ref),'valid_until':TIME}),

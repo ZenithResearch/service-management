@@ -11,6 +11,7 @@ from .domain import Case, ServiceRequest
 from .errors import ServiceError
 from .ports import Transaction, UnitOfWork
 from .runtime_port import RuntimeClient, UnavailableRuntime
+from .procedure_origin import ProcedureOriginReader
 from .planning import PLAN_OPERATIONS, prepare_plan, apply_plan
 from .delivery import public_handoff
 from .queries import Query, execute_query
@@ -19,7 +20,9 @@ from .queries import Query, execute_query
 class Service:
     def __init__(self, storage: UnitOfWork, *, verifier: AuthorityVerifier | None = None,
                  environment: str = "production", allow_local_dev_untrusted: bool = False,
-                 clock: Callable[[], float] = time.time, runtime: RuntimeClient | None = None, projection=None, read_verifier=None, semantic_repository=None):
+                 clock: Callable[[], float] = time.time, runtime: RuntimeClient | None = None,
+                 projection=None, read_verifier=None, semantic_repository=None,
+                 procedure_origin_reader: ProcedureOriginReader | None = None):
         if environment not in {"production", "development", "test"}:
             raise ValueError("unknown environment")
         if environment == "production" and allow_local_dev_untrusted:
@@ -29,6 +32,7 @@ class Service:
         self.storage, self.verifier = storage, verifier or DenyAllVerifier()
         self.read_verifier = read_verifier
         self.semantic_repository = semantic_repository
+        self.procedure_origin_reader = procedure_origin_reader
         if semantic_repository is not None:
             self.storage.register_precommit_validator(semantic_repository.validate_pending,canonical_validator=semantic_repository.validate_projection)
         self.allow_local_dev, self.clock = allow_local_dev_untrusted, clock

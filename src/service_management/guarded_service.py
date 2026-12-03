@@ -7,8 +7,10 @@ import uuid
 from . import guarded_storage as gs
 from .contracts import canonical
 from .errors import ServiceError
+from .procedure_origin import (GENERATED_PROPOSAL, ORIGIN_SCHEMA, assert_proposal_binding,
+                               is_owner_origin, verify_publication)
 from .zenith_projection import ZN
-from .guarded_contracts import GuardedCommand, timestamp
+from .guarded_contracts import GuardedCommand, ref_shape, timestamp
 from .runtime_port import (RuntimeCallError, content_digest, expected_run_id, matches,
                            published_inputs, query_data, runtime_owner_binding)
 
@@ -192,6 +194,8 @@ class GuardedService:
         command=GuardedCommand.parse(raw)
         try:
             if command.operation=='case.execution-map.publish':return self._publish_execution_map(command,evidence)
+            if command.operation == GENERATED_PROPOSAL:
+                return self._publish_generated_proposal(command, evidence)
             if command.operation in {'case.source.publish','case.plan.proposal.publish','case.plan.manifest.prepare','case.release.reconcile'}:
                 return self._publish_or_reconcile(command,evidence)
             if command.operation.startswith('case.plan.replacement.'):
@@ -754,15 +758,106 @@ class GuardedService:
             self.s.semantic_repository.read_ref(tx._connection,value,expected_type='Request');return
         row=tx._connection.execute('SELECT case_id FROM owner_case_artifacts WHERE object_id=? AND object_revision=?',(value['object_id'],value['object_revision'])).fetchone()
         if row is None or row[0]!=case.id:raise ServiceError('forbidden')
-        self.s.semantic_repository.read_ref(tx._connection,value,expected_type='Artifact')
+        return self.s.semantic_repository.read_ref(tx._connection,value,expected_type='Artifact')
 
-    def _access_tree(self,tx,context,value):
-        if isinstance(value,dict):
-            if value.get('schema')=='service.object-ref.v1':self._access(tx,context,value)
+    def _access_tree(self, tx, context, value, *, reject_procedure_origin=False):
+        if isinstance(value, dict):
+            if value.get('schema') == 'service.object-ref.v1':
+                ref_shape(value)
+                document = self._access(tx, context, value)
+                if reject_procedure_origin and document is not None and is_owner_origin(document):
+                    raise ServiceError('semantic_mismatch')
             else:
-                for child in value.values():self._access_tree(tx,context,child)
-        elif isinstance(value,list):
-            for child in value:self._access_tree(tx,context,child)
+                for child in value.values():
+                    self._access_tree(tx, context, child, reject_procedure_origin=reject_procedure_origin)
+        elif isinstance(value, list):
+            for child in value:
+                self._access_tree(tx, context, child, reject_procedure_origin=reject_procedure_origin)
+
+    @staticmethod
+    def _artifact_id(case_id, subject, command):
+        return 'artifact-' + content_digest({'case_id': case_id, 'subject': subject,
+                                             'command_id': command.request_id})[:48]
+
+    def _proposal_manifest(self, tx, context, content, origin):
+        from .semantic_profile import HANDLING_SCHEMA, SOURCE_SCHEMA
+
+        repository = self.s.semantic_repository
+        repository.profile.validate(content, HANDLING_SCHEMA)
+        if (content['case_ref'] != context[4] or content['request_ref'] != context[5]
+                or len(content['source_refs']) >= 128 or content['runtime'] is None):
+            raise ServiceError('semantic_mismatch')
+        self._access_tree(tx, context, content, reject_procedure_origin=True)
+        manifest_ref = content['runtime']['manifest_ref']
+        manifest = repository.read_ref(tx._connection, manifest_ref, expected_type='Artifact')
+        if manifest['recordSchema'] != SOURCE_SCHEMA or manifest['record']['kind'] != 'manifest':
+            raise ServiceError('semantic_mismatch')
+        body = manifest['record']['body']
+        assert_proposal_binding(content, origin, body, self._binding())
+        return body
+
+    def _publish_generated_proposal(self, command, evidence):
+        from .semantic_profile import HANDLING_SCHEMA, SOURCE_SCHEMA
+
+        payload = command.payload
+        content, origin = payload['content'], payload['procedure_origin']
+
+        def inspect(tx):
+            actor, _, prior = self._authority(tx, command, evidence)
+            if actor.mode != 'verified_call':
+                raise ServiceError('forbidden')
+            if prior is not None:
+                return prior, None, None, None
+            context = self._context(tx, command)
+            entity = self._entity(context[3], actor.subject)
+            body = self._proposal_manifest(tx, context, content, origin)
+            return None, actor.subject, (context[2], entity, context[4], context[5]), body
+
+        prior, subject, scope, body = self.s.storage.transact(inspect)
+        if prior is not None:
+            return prior
+        publication = verify_publication(self.s.procedure_origin_reader, origin, body,
+                                         subject=subject, case_ref=scope[2], command_digest=command.digest)
+
+        def commit(tx):
+            actor, now, prior = self._authority(tx, command, evidence)
+            if actor.mode != 'verified_call' or actor.subject != subject:
+                raise ServiceError('forbidden')
+            if prior is not None:
+                return prior
+            context = self._context(tx, command)
+            case, _, policy, policy_data, case_ref, request_ref = context
+            entity = self._entity(policy_data, actor.subject)
+            if policy != scope[0] or entity != scope[1]:
+                raise ServiceError('policy_changed')
+            if (case_ref, request_ref) != scope[2:]:
+                raise ServiceError('version_conflict')
+            if self._proposal_manifest(tx, context, content, origin) != body:
+                raise ServiceError('semantic_mismatch')
+
+            self.s._admit_replay(tx, command, actor)
+            repository = self.s.semantic_repository
+            artifact_id = self._artifact_id(case.id, actor.subject, command)
+            origin_id = 'procedure-origin-' + artifact_id.removeprefix('artifact-')
+            proof = {
+                'schema': ORIGIN_SCHEMA, 'classification': 'generated', 'proposal_artifact_id': artifact_id,
+                'case_ref': case_ref, 'request_ref': request_ref, 'policy_ref': policy,
+                'subject_id': actor.subject, 'command_digest': command.digest,
+                'handling_sha256': content_digest(content), 'procedure': origin, 'publication': publication,
+            }
+            origin_record = {'source_id': origin_id, 'kind': 'manifest', 'media_type': 'application/json',
+                             'body': proof, 'source_refs': [content['runtime']['manifest_ref']]}
+            observed_at = iso(now)
+            origin_ref = ref(repository.publish_artifact(tx._connection, origin_record, artifact_id=origin_id,
+                                                        content_schema=SOURCE_SCHEMA, observed_at=observed_at))
+            gs.artifact_scope(tx._connection, origin_ref, case.id)
+            admitted = {**content, 'source_refs': [*content['source_refs'], origin_ref]}
+            artifact = ref(repository.publish_artifact(tx._connection, admitted, artifact_id=artifact_id,
+                                                       content_schema=HANDLING_SCHEMA, observed_at=observed_at))
+            gs.artifact_scope(tx._connection, artifact, case.id)
+            return self._result(tx, command, actor, now, context, case, entity=entity, artifact_ref=artifact)
+
+        return self.s.storage.transact(commit)
 
     def _publish_or_reconcile(self,command,evidence):
         if command.operation=='case.release.reconcile':return self._reconcile_legacy(command,evidence)
@@ -791,14 +886,14 @@ class GuardedService:
             context=self._context(tx,command);case=context[0];entity=self._entity(context[3],actor.subject)
             p=command.payload;repository=self.s.semantic_repository
             from .semantic_profile import SOURCE_SCHEMA,HANDLING_SCHEMA
-            artifact_id='artifact-'+content_digest({'case_id':case.id,'subject':actor.subject,'command_id':command.request_id})[:48]
+            artifact_id=self._artifact_id(case.id,actor.subject,command)
             if command.operation=='case.source.publish':
                 content={'source_id':artifact_id,'kind':p['kind'],'media_type':'application/json','body':p['body'],'source_refs':[]}
                 schema=SOURCE_SCHEMA
             elif command.operation=='case.plan.proposal.publish':
                 content=p['content'];schema=HANDLING_SCHEMA
                 if content.get('case_ref')!=context[4] or content.get('request_ref')!=context[5]:raise ServiceError('semantic_mismatch')
-                self._access_tree(tx,context,content)
+                self._access_tree(tx, context, content, reject_procedure_origin=True)
             else:
                 if self._binding()!=manifest_binding:raise ServiceError('runtime_contract')
                 content={'source_id':artifact_id,'kind':'manifest','media_type':'application/json','body':prepared_manifest,'source_refs':[]}

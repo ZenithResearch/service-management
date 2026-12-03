@@ -59,6 +59,7 @@
         "case.close",
         "case.execution-map.publish",
         "case.plan.approve-and-release",
+        "case.plan.generated-proposal.publish",
         "case.plan.manifest.prepare",
         "case.plan.proposal.publish",
         "case.plan.replacement.abandon",

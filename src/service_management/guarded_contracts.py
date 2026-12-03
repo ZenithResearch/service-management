@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 from .contracts import Resource, MAX_VERSION, canonical, identifier, load_json
 from .errors import ServiceError
+from .procedure_origin import GENERATED_PROPOSAL, validate_origin
 from .runtime_port import runtime_id, validate_type, json_value
 from .store_identity import _uuid
 from .zenith_projection import ZN
@@ -18,6 +19,7 @@ PAYLOADS = {
     'case.execution-map.publish': frozenset(('request_version','content')),
     'case.source.publish': frozenset(('request_version','kind','body')),
     'case.plan.proposal.publish': frozenset(('request_version','content')),
+    GENERATED_PROPOSAL: frozenset(('request_version', 'content', 'procedure_origin')),
     'case.plan.manifest.prepare': frozenset(('request_version','runtime_store','pin')),
     'case.release.reconcile': frozenset(('event_id','runtime_store')),
     'case.review.record': frozenset(('review_id','request_version','policy_ref','purpose','proposal_ref','resolution','requirement_id','outcome','evidence_refs','valid_until')),
@@ -136,8 +138,10 @@ class GuardedCommand:
             from .execution_maps import validate_content
             try:validate_content(p['content'])
             except ValueError:invalid()
-        elif value['operation']=='case.plan.proposal.publish':
+        elif value['operation'] in ('case.plan.proposal.publish', GENERATED_PROPOSAL):
             if not isinstance(p['content'],dict):invalid()
+            if value['operation'] == GENERATED_PROPOSAL:
+                validate_origin(p['procedure_origin'])
         elif value['operation']=='case.plan.manifest.prepare':
             from .runtime_port import pin
             pin(p['pin'])

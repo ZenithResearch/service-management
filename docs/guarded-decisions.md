@@ -55,6 +55,34 @@ publication cannot masquerade as a policy, review, decision or owner outcome.
 Proposal content must point to this Case/Request and case-scoped source artifacts.
 The owner builds reviewer identity and command digests from the native verifier.
 
+`case.plan.generated-proposal.publish` also retains an inert proposal. Its
+payload contains `request_version`, the existing handling `content`, and a
+`procedure_origin` witness with the exact Runtime store/epoch/activation,
+Procedure namespace and ID, source and publication references, compiled pin,
+Frank manifest reference, declarative input name, and manifest schema pin.
+`case.plan.proposal.publish` retains its original payload and meaning.
+
+For each fresh generated proposal, Service checks the verified subject and
+current Case and Request, then uses an explicitly configured owner
+`ProcedureOriginReader` to query the exact immutable Procedure publication.
+The port receives the verified subject and exact Case reference and enforces
+their Procedure read scope. Service checks the publication digest and byte
+length, exact source reference, compiled pin, source draft, and manifest
+association against the scoped Runtime manifest observation and submitted
+handling content. The read occurs before the write transaction. The writer
+rechecks the current subject, Case, Request, policy, Runtime binding and scoped
+manifest before committing.
+
+Service appends its own immutable Case-scoped origin artifact to the proposal's
+`source_refs`. The artifact identifies the exact proposal, submitted handling
+digest, original command digest, verified subject and Procedure publication.
+Service recognizes origin only from its own manifest evidence. A caller's
+source body stays ordinary evidence, and a caller cannot reuse a retained
+origin artifact in a new proposal. Exact authorized retries return the stored
+result. Generated proposal publication creates no release, plan revision or
+handoff. The owner port and this operation's native authority need explicit
+deployment configuration.
+
 `case.plan.approve-and-release` validates the complete immutable plan proposal,
 current Case/Request/policy, reviews, compiled Runtime manifest and a configured
 Runtime store/epoch/activation. It atomically publishes the decision/CasePlan,
