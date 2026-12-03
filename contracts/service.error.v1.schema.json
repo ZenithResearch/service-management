@@ -30,6 +30,22 @@
       "properties": {
         "code": {
           "enum": [
+            "unsupported_capability",
+            "invalid_cursor",
+            "cursor_stale",
+            "store_identity_migration_required",
+            "store_activation_required",
+            "store_identity_mismatch",
+            "unsafe_store_identity",
+            "invalid_store_identity",
+            "invalid_store_alias",
+            "identity_plan_exists",
+            "invalid_identity_plan",
+            "identity_backup_changed",
+            "identity_recovery_required",
+            "identity_source_changed",
+            "store_already_identified",
+            "unsupported_store_schema",
             "invalid_command",
             "invalid_json",
             "forbidden",

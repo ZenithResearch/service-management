@@ -1,6 +1,24 @@
 """Stable public failures; storage and authority details never become wire text."""
 
 ERRORS = {
+    'unsupported_capability': (409, 'This dataset has not enabled the requested owner read capability.'),
+    'invalid_cursor': (400, 'The cursor is invalid for this reader, scope or observation.'),
+    'cursor_stale': (409, 'Visible data changed; refresh this authorized collection.'),
+
+    'store_identity_migration_required': (409, 'This legacy dataset requires an explicit owner identity migration.'),
+    'store_activation_required': (409, 'This dataset has no admitted owner activation.'),
+    'store_identity_mismatch': (409, 'The dataset does not match its admitted identity or physical activation.'),
+    'unsafe_store_identity': (409, 'Owner identity artifacts are not safely bound.'),
+    'invalid_store_identity': (409, 'The dataset identity metadata is invalid.'),
+    'invalid_store_alias': (409, 'The declared historical identity mapping is invalid or conflicting.'),
+    'identity_plan_exists': (409, 'The owner migration artifact already exists.'),
+    'invalid_identity_plan': (409, 'The owner migration plan is invalid.'),
+    'identity_backup_changed': (409, 'The reviewed migration backup no longer matches.'),
+    'identity_recovery_required': (409, 'Complete the original owner identity operation first.'),
+    'identity_source_changed': (409, 'The dataset changed after the owner migration was reviewed.'),
+    'store_already_identified': (409, 'This dataset already has an owner identity.'),
+    'unsupported_store_schema': (409, 'The dataset schema is not supported by this operation.'),
+
     "invalid_command": (400, "The command does not match service.command.v1."),
     "invalid_json": (400, "The request must contain bounded, unambiguous UTF-8 JSON."),
     "forbidden": (403, "The command is not authorized."),

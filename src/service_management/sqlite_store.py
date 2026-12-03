@@ -10,9 +10,10 @@ from typing import Callable, TypeVar
 from .contracts import canonical
 from .domain import Case, ServiceRequest
 from .errors import ServiceError
+from .store_identity import StoreIdentity, metadata_from
 
 T = TypeVar("T")
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 MIGRATION_1 = (
     """CREATE TABLE service_requests (
       id TEXT PRIMARY KEY, version INTEGER NOT NULL CHECK(version > 0),
@@ -56,25 +57,60 @@ MIGRATION_3 = (
 
 
 class SQLiteUnitOfWork:
-    def __init__(self, database: str | Path, *, timeout: float = 5.0):
+    def __init__(self, database: str | Path, *, timeout: float = 5.0, identity_mode: str = "legacy"):
         if str(database) == ":memory:":
             raise ValueError("use an explicit file database for durable per-command connections")
-        self.database = Path(database).resolve()
+        if identity_mode not in {"legacy", "required"}:
+            raise ValueError("unknown identity mode")
+        self.identity = StoreIdentity(database)
+        self.database = self.identity.database
+        self.identity_mode = identity_mode
         self.timeout = timeout
         self._writer = threading.RLock()
         self.database.parent.mkdir(parents=True, exist_ok=True)
+        if identity_mode == "required" and not self.database.exists():
+            raise ServiceError("store_identity_migration_required")
         self._migrate()
+        connection=self._connect()
+        try:self._expected_metadata=metadata_from(connection)
+        finally:connection.close()
 
-    def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(str(self.database), timeout=self.timeout, isolation_level=None)
+    @classmethod
+    def initialize(cls, database, *, ancestry=None, **kwargs):
+        """Explicit fresh initialization; never adopts an existing file."""
+        path=Path(database).parent.resolve()/Path(database).name
+        fd=os.open(path,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600);os.close(fd)
+        storage=cls(path,identity_mode="legacy",**kwargs)
+        if ancestry is not None:
+            def retain(tx):
+                tx._connection.execute("CREATE TABLE owner_store_ancestry(singleton INTEGER PRIMARY KEY CHECK(singleton=1),ancestry_json TEXT NOT NULL)")
+                tx._connection.execute("INSERT INTO owner_store_ancestry VALUES(1,?)",(canonical(ancestry),))
+            storage.transact(retain)
+        plan=path.with_name(path.name+".initialize-plan.json")
+        storage.identity.plan(plan);storage.identity.apply(plan)
+        return cls(path,identity_mode="required",**kwargs)
+
+    def _connect(self, *, create=False) -> sqlite3.Connection:
+        location = str(self.database) if create else self.database.as_uri() + "?mode=rw"
+        connection = sqlite3.connect(location, uri=not create, timeout=self.timeout, isolation_level=None)
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA synchronous = FULL")
         return connection
 
     def _migrate(self):
         with self._writer:
-            connection = self._connect()
+            connection = self._connect(create=True)
             try:
+                identified = metadata_from(connection)
+                if identified is not None:
+                    if connection.execute("PRAGMA user_version").fetchone()[0] != 4:
+                        raise ServiceError("store_identity_mismatch")
+                    self.identity.guard(connection, required=True)
+                elif self.identity.activation_file.exists() or self.identity.journal_file.exists():
+                    raise ServiceError("store_identity_mismatch")
+                if self.identity_mode == "required":
+                    # Required startup never promotes an existing saved legacy DB.
+                    self.identity.guard(connection, required=True)
                 connection.execute("PRAGMA journal_mode = WAL")
                 connection.execute("BEGIN IMMEDIATE")
                 version = connection.execute("PRAGMA user_version").fetchone()[0]
@@ -89,7 +125,10 @@ class SQLiteUnitOfWork:
                 if version < 3:
                     for statement in MIGRATION_3:
                         connection.execute(statement)
-                connection.execute("PRAGMA user_version = 3")
+                if version == 4:
+                    self.identity.guard(connection, required=True)
+                else:
+                    connection.execute("PRAGMA user_version = 3")
                 connection.commit()
                 os.chmod(self.database, 0o600)
             except BaseException:
@@ -104,14 +143,20 @@ class SQLiteUnitOfWork:
         with self._writer:
             connection = None
             try:
+                before = self.database.stat()
                 connection = self._connect()
                 connection.execute("BEGIN IMMEDIATE")
+                expected_file = (before.st_dev, before.st_ino)
+                metadata=self.identity.guard(connection, required=self.identity_mode == "required", expected_file=expected_file)
+                if metadata != self._expected_metadata:
+                    raise ServiceError("store_identity_mismatch")
                 result = action(SQLiteTransaction(connection))
+                self.identity.guard(connection, required=self.identity_mode == "required", expected_file=expected_file)
                 connection.commit()
                 return result
             except sqlite3.IntegrityError:
                 raise ServiceError("resource_conflict") from None
-            except sqlite3.DatabaseError:
+            except (sqlite3.DatabaseError, OSError):
                 raise ServiceError("storage_unavailable") from None
             finally:
                 if connection is not None:
@@ -126,12 +171,14 @@ class SQLiteUnitOfWork:
             connection = sqlite3.connect(self.database.as_uri() + "?mode=rw", uri=True,
                                          timeout=min(self.timeout, 0.25), isolation_level=None)
             connection.execute("BEGIN IMMEDIATE")
-            if connection.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+            if connection.execute("PRAGMA user_version").fetchone()[0] not in {3, SCHEMA_VERSION}:
                 return False
+            metadata=self.identity.guard(connection, required=self.identity_mode == "required")
+            if metadata != self._expected_metadata: return False
             tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
             return {"service_requests", "cases", "command_results", "audit_events",
                     "case_plan_revisions", "service_outbox", "handoff_attempts", "authority_replays"} <= tables
-        except (sqlite3.DatabaseError, OSError):
+        except (sqlite3.DatabaseError, OSError, ServiceError):
             return False
         finally:
             if connection is not None:
@@ -145,6 +192,9 @@ class SQLiteUnitOfWork:
             raise ValueError("invalid bounded audit query")
         connection = self._connect()
         try:
+            connection.execute("BEGIN")
+            metadata=self.identity.guard(connection, required=self.identity_mode == "required")
+            if metadata != self._expected_metadata: raise ServiceError("store_identity_mismatch")
             return [{"sequence": row[0], "event": json.loads(row[1])} for row in connection.execute(
                 "SELECT sequence,event_json FROM audit_events WHERE resource_kind=? AND resource_id=? AND sequence>? ORDER BY sequence LIMIT ?",
                 (kind, identifier, after_sequence, limit))]

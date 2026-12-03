@@ -278,7 +278,7 @@ store.transact(fail)
         migrated=SQLiteUnitOfWork(path)
         self.assertEqual(migrated.transact(lambda tx:tx.find_result("subject","historical")),("a"*64,{"schema":"service.result.v1","request_id":"historical"}))
         self.assertEqual(migrated.audit_history("ServiceRequest","old-request")[0]["event"],{"retained":True})
-        with sqlite3.connect(path) as db:self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],SCHEMA_VERSION)
+        with sqlite3.connect(path) as db:self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],3)
 
 
 @unittest.skipUnless(os.environ.get("SERVICE_NATIVE_VERIFIER"),"set SERVICE_NATIVE_VERIFIER for pinned native synthetic receiver verification")

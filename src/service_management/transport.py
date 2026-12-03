@@ -22,7 +22,7 @@ def decode_http_request(raw: bytes, header_evidence: bytes | None) -> tuple[byte
                            parse_constant=lambda _: (_ for _ in ()).throw(ValueError("nonfinite")))
     except (ValueError, UnicodeError, RecursionError):
         raise ServiceError("invalid_json") from None
-    if not isinstance(value, dict) or value.get("schema") != "service.transport.v1":
+    if not isinstance(value, dict) or value.get("schema") not in {"service.transport.v1", "service.transport.v2"}:
         if len(raw) > MAX_BODY:
             raise ServiceError("invalid_json")
         return raw, header_evidence
@@ -40,7 +40,15 @@ def decode_http_request(raw: bytes, header_evidence: bytes | None) -> tuple[byte
         raise ServiceError("invalid_command") from None
 
 
-def transport_schema() -> dict:
+def transport_schema(version=1) -> dict:
+    if version == 2:
+        from .read_contract import query_v2_schema,owner_query_schema
+        schema=transport_schema()
+        schema["$id"]="urn:service-management:transport:v2"
+        schema["properties"]["schema"]={"const":"service.transport.v2"}
+        schema["properties"]["request"]={"oneOf":[query_v2_schema(),owner_query_schema()]}
+        return schema
+    if version != 1: raise ValueError("unknown transport schema")
     from .contracts import command_schema
     from .integration_schema import query_schema
     return {"$schema": "https://json-schema.org/draft/2020-12/schema",

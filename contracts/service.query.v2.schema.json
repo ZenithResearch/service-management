@@ -1,0 +1,383 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request_id",
+    "operation",
+    "resource",
+    "expected_store",
+    "payload"
+  ],
+  "properties": {
+    "schema": {
+      "const": "service.query.v2"
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+    },
+    "operation": {
+      "enum": [
+        "store.describe",
+        "case.list",
+        "case.inspect",
+        "case.activity",
+        "request.inspect",
+        "command.result.get"
+      ]
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "Store",
+            "CaseCollection",
+            "Case",
+            "ServiceRequest"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        }
+      }
+    },
+    "expected_store": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "store_id",
+            "dataset_epoch"
+          ],
+          "properties": {
+            "store_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "dataset_epoch": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      ]
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "store.describe"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {}
+          },
+          "resource": {
+            "properties": {
+              "kind": {
+                "const": "Store"
+              },
+              "id": {
+                "const": "self"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "case.list"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "limit",
+              "cursor",
+              "state"
+            ],
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "cursor": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 8192
+              },
+              "state": {
+                "enum": [
+                  null,
+                  "open",
+                  "planned",
+                  "closed"
+                ]
+              }
+            }
+          },
+          "resource": {
+            "properties": {
+              "kind": {
+                "const": "CaseCollection"
+              },
+              "id": {
+                "const": "cases"
+              }
+            }
+          },
+          "expected_store": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "store_id",
+              "dataset_epoch"
+            ],
+            "properties": {
+              "store_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "dataset_epoch": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "case.inspect"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {}
+          },
+          "resource": {
+            "properties": {
+              "kind": {
+                "const": "Case"
+              }
+            }
+          },
+          "expected_store": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "store_id",
+              "dataset_epoch"
+            ],
+            "properties": {
+              "store_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "dataset_epoch": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "case.activity"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "limit",
+              "after_sequence"
+            ],
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "after_sequence": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "resource": {
+            "properties": {
+              "kind": {
+                "const": "Case"
+              }
+            }
+          },
+          "expected_store": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "store_id",
+              "dataset_epoch"
+            ],
+            "properties": {
+              "store_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "dataset_epoch": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "request.inspect"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [],
+            "properties": {}
+          },
+          "resource": {
+            "properties": {
+              "kind": {
+                "const": "ServiceRequest"
+              }
+            }
+          },
+          "expected_store": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "store_id",
+              "dataset_epoch"
+            ],
+            "properties": {
+              "store_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "dataset_epoch": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "command.result.get"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "command"
+            ],
+            "properties": {
+              "command": {
+                "$ref": "service.command.v1.schema.json"
+              }
+            }
+          },
+          "resource": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "Case",
+                  "ServiceRequest"
+                ]
+              }
+            }
+          },
+          "expected_store": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "store_id",
+              "dataset_epoch"
+            ],
+            "properties": {
+              "store_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "dataset_epoch": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

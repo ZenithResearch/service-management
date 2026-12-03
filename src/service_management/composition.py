@@ -41,8 +41,11 @@ class CompositionConfig:
     batch_size: int = 100
     projection_pages: int = 4
     runtime_timeout: float = 5.0
+    identity_mode: str = "legacy"
 
     def __post_init__(self):
+        if self.identity_mode not in {"legacy", "required"}:
+            raise ValueError("unknown owner identity mode")
         if self.environment not in {"production", "development", "test"}:
             raise ValueError("unknown environment")
         if any(type(value) is not bool for value in (self.local_dev_untrusted, self.poll_runtime, self.rebuild_projection)):
@@ -130,7 +133,7 @@ class BoundedWorker:
 
 
 class ApplicationComposition:
-    def __init__(self, config, *, inbound_verifier=None, runtime_authority: RuntimeAuthority | None = None):
+    def __init__(self, config, *, inbound_verifier=None, read_verifier=None, runtime_authority: RuntimeAuthority | None = None):
         if not isinstance(config, CompositionConfig):
             raise TypeError("validated CompositionConfig required")
         self.config, self.stopped = config, threading.Event()
@@ -138,7 +141,7 @@ class ApplicationComposition:
             raise ValueError("outbound authority requires an explicit runtime endpoint")
         if config.local_dev_untrusted and inbound_verifier is not None:
             raise ValueError("local development authority cannot replace an inbound verifier")
-        self.storage = SQLiteUnitOfWork(config.database)
+        self.storage = SQLiteUnitOfWork(config.database,identity_mode=config.identity_mode)
         self.runtime = SDKRuntimeAdapter.connect(config.runtime_endpoint, authority=runtime_authority,
             environment=config.environment, local_dev_untrusted=config.local_dev_untrusted,
             timeout=config.runtime_timeout, cancelled=self.stopped.is_set) if config.runtime_endpoint else UnavailableRuntime()
@@ -146,7 +149,7 @@ class ApplicationComposition:
         self.projection = RuntimeProjection(config.projection_database) if config.projection_database is not None else None
         verifier = LocalDevUntrustedVerifier() if config.local_dev_untrusted else inbound_verifier
         self.service = Service(self.storage, verifier=verifier, environment=config.environment,
-            allow_local_dev_untrusted=config.local_dev_untrusted, runtime=self.runtime, projection=self.projection)
+            allow_local_dev_untrusted=config.local_dev_untrusted, runtime=self.runtime, projection=self.projection, read_verifier=read_verifier)
         self.delivery = OutboxDelivery(self.storage, self.runtime)
         self._cursor, self._rebuild = "", None
         self._started, self.workers = False, {}
@@ -228,6 +231,6 @@ class ApplicationComposition:
         return {"service": "service-management", "ready": bool(ready and not self.stopped.is_set()), "checks": checks}
 
 
-def build_application(config: CompositionConfig, *, inbound_verifier=None, runtime_authority: RuntimeAuthority | None = None) -> ApplicationComposition:
+def build_application(config: CompositionConfig, *, inbound_verifier=None, read_verifier=None, runtime_authority: RuntimeAuthority | None = None) -> ApplicationComposition:
     """Trusted factory; the CLI cannot invent or select an outbound native signer."""
-    return ApplicationComposition(config, inbound_verifier=inbound_verifier, runtime_authority=runtime_authority)
+    return ApplicationComposition(config, inbound_verifier=inbound_verifier, read_verifier=read_verifier, runtime_authority=runtime_authority)

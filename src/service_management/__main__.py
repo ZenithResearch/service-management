@@ -11,6 +11,7 @@ from .wallet_service_authority import CastaliaWalletRuntimeAuthority
 def main():
     parser = argparse.ArgumentParser(description="Canonical service command API; production authority defaults to deny.")
     parser.add_argument("--database", required=True)
+    parser.add_argument("--identity-mode",choices=["legacy","required"],default="legacy",help="require previously admitted owner dataset identity")
     parser.add_argument("--port", type=int, default=8091)
     parser.add_argument("--environment", choices=["production", "development", "test"], default="production")
     parser.add_argument("--local-dev-untrusted", action="store_true")
@@ -52,7 +53,7 @@ def main():
             configuration_sha256=args.runtime_wallet_configuration_sha256,
             timeout=args.runtime_timeout,
         ) if all(runtime_native) else None
-        config = CompositionConfig(args.database, environment=args.environment, local_dev_untrusted=args.local_dev_untrusted,
+        config = CompositionConfig(args.database, identity_mode=args.identity_mode, environment=args.environment, local_dev_untrusted=args.local_dev_untrusted,
             runtime_endpoint=args.runtime_endpoint, projection_database=args.projection_database, poll_runtime=args.poll_runtime,
             rebuild_projection=args.rebuild_projection, poll_interval=args.poll_interval, max_backoff=args.max_backoff,
             batch_size=args.batch_size, projection_pages=args.projection_pages, runtime_timeout=args.runtime_timeout)

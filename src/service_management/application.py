@@ -19,7 +19,7 @@ from .queries import Query, execute_query
 class Service:
     def __init__(self, storage: UnitOfWork, *, verifier: AuthorityVerifier | None = None,
                  environment: str = "production", allow_local_dev_untrusted: bool = False,
-                 clock: Callable[[], float] = time.time, runtime: RuntimeClient | None = None, projection=None):
+                 clock: Callable[[], float] = time.time, runtime: RuntimeClient | None = None, projection=None, read_verifier=None):
         if environment not in {"production", "development", "test"}:
             raise ValueError("unknown environment")
         if environment == "production" and allow_local_dev_untrusted:
@@ -27,6 +27,7 @@ class Service:
         if environment == "production" and getattr(runtime, "authority_mode", None) == "local_dev_untrusted":
             raise ValueError("local_dev_untrusted runtime is prohibited in production")
         self.storage, self.verifier = storage, verifier or DenyAllVerifier()
+        self.read_verifier = read_verifier
         self.allow_local_dev, self.clock = allow_local_dev_untrusted, clock
         self.runtime, self.projection = runtime or UnavailableRuntime(), projection
 
@@ -88,6 +89,25 @@ class Service:
         except ServiceError as error:
             error.request_id = query.request_id
             raise
+
+    def store_query(self, raw, evidence=None):
+        from .store_identity import OwnerStoreQuery, metadata_from
+        query=OwnerStoreQuery.parse(raw)
+        def read(tx):
+            verified,_=self._verify(query,evidence)
+            self._admit_replay(tx,query,verified)
+            metadata=metadata_from(tx._connection)
+            if metadata is None: raise ServiceError("store_identity_migration_required")
+            if query.expected_store is not None and query.expected_store!={"store_id":metadata.store_id,"dataset_epoch":metadata.dataset_epoch}:
+                raise ServiceError("store_identity_mismatch")
+            return {"schema":"owner.store-info.v1","request_id":query.request_id,"service":"service-management",
+                    "store_id":metadata.store_id,"dataset_epoch":metadata.dataset_epoch,"activation_id":metadata.activation_id,
+                    "capabilities":["owner.store-query.v1","service.query.v2"]}
+        return self.storage.transact(read)
+
+    def query_v2(self, raw, evidence=None):
+        from .queries_v2 import CaseReads
+        return CaseReads(self).execute(raw, evidence)
 
     def _verify(self, action: Command | Query, evidence: bytes | None) -> tuple[VerifiedCall, float]:
         verified = self.verifier.verify(action, evidence, self.clock())
