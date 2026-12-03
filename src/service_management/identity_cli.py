@@ -8,14 +8,21 @@ from .errors import ServiceError
 def main():
     parser = argparse.ArgumentParser(description="Explicit owner dataset identity migration")
     parser.add_argument("--database", required=True)
-    parser.add_argument("operation", choices=("plan", "apply", "recover", "inspect", "move-plan", "restore-plan", "clone", "initialize", "descendant"))
+    parser.add_argument("operation", choices=("plan", "apply", "recover", "inspect", "move-plan", "restore-plan", "clone", "initialize", "descendant", "transition-inspect"))
     parser.add_argument("--plan")
     parser.add_argument("--destination")
+    parser.add_argument("--expected-plan-id")
+    parser.add_argument("--expected-plan-sha256")
     parser.add_argument("--mapping", help="owner-private JSON containing exact aliases and iri_assignments")
     args = parser.parse_args()
     identity = StoreIdentity(args.database)
     try:
-        if args.operation == "initialize":
+        if args.operation == "transition-inspect":
+            if not args.plan or not args.expected_plan_id or not args.expected_plan_sha256:
+                parser.error("transition-inspect requires --plan, --expected-plan-id and --expected-plan-sha256")
+            value = identity.transition_inspect(args.plan, expected_plan_id=args.expected_plan_id,
+                                              expected_plan_sha256=args.expected_plan_sha256)
+        elif args.operation == "initialize":
             from .sqlite_store import SQLiteUnitOfWork
             storage=SQLiteUnitOfWork.initialize(args.database)
             value=storage.identity.describe({"schema":"owner.store-query.v1","request_id":"owner-initialize","operation":"store.describe","expected_store":None})

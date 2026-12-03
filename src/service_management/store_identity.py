@@ -423,6 +423,19 @@ class StoreIdentity:
         with self._locked():
             return self._transition_apply(plan_file,stop_after=stop_after)
 
+    def transition_inspect(self, plan_file, *, expected_plan_id, expected_plan_sha256):
+        """Read-only completed-transition witness; never invokes apply/recover."""
+        from .identity_transition_inspection import inspect_transition
+        try:
+            return inspect_transition(self, plan_file, expected_plan_id=expected_plan_id,
+                                      expected_plan_sha256=expected_plan_sha256)
+        except OSError:
+            _fail('unsafe_store_identity')
+        except sqlite3.DatabaseError:
+            _fail('identity_inspection_unavailable')
+        except (ValueError, TypeError, KeyError):
+            _fail('invalid_identity_plan')
+
     def _transition_apply(self, plan_file, *, stop_after=None):
         plan_file=Path(plan_file).parent.resolve()/Path(plan_file).name
         plan=_private_json(plan_file)

@@ -1,6 +1,7 @@
 """Stable public failures; storage and authority details never become wire text."""
 
 ERRORS = {
+    'identity_inspection_unavailable': (409, 'Read-only transition inspection requires a checkpointed store and no concurrent owner transition; complete owner recovery or checkpoint explicitly.'),
     'execution_map_sdk_required': (409, 'Execution maps require the matching pinned portable Runtime owner SDK with version.graph validation.'),
     'replacement_exists': (409, 'A live replacement decision already exists for this Case.'),
     'legacy_release_unreconciled': (409, 'The exact original release requires current owner admission reconciliation.'),

@@ -30,6 +30,7 @@
       "properties": {
         "code": {
           "enum": [
+            "identity_inspection_unavailable",
             "execution_map_sdk_required",
             "replacement_exists",
             "legacy_release_unreconciled",

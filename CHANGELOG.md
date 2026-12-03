@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Add a read-only owner transition inspection port with exact reviewed plan and current lineage checks — reconcile completed move/restore operations without replaying apply, granting access or creating SQLite sidecars during preparation.
 
 - Add explicitly reviewed, immutable Case execution maps and scoped paged discovery with an additive semantic profile — connect declared handling nodes to exact compiled Runtime steps without rewriting historical references, implying review acceptance or dispatching work.
 - Add explicitly reviewed semantic setup, receiver-owned guarded policy lanes and closed v2 decision commands — preserve historical bytes while preventing legacy writes from bypassing current Case policy.

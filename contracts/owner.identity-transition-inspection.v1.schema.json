@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:service-management:identity-transition-inspection:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "plan_id",
+    "plan_sha256",
+    "operation",
+    "state",
+    "before",
+    "after",
+    "journal_sha256",
+    "lineage_sha256",
+    "activation_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "owner.identity-transition-inspection.v1"
+    },
+    "plan_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "plan_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "operation": {
+      "enum": [
+        "move",
+        "restore"
+      ]
+    },
+    "state": {
+      "const": "activated"
+    },
+    "before": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "service",
+        "store_id",
+        "dataset_epoch",
+        "activation_id",
+        "created_at",
+        "iri_namespace"
+      ],
+      "properties": {
+        "schema": {
+          "const": "owner.store-metadata.v1"
+        },
+        "service": {
+          "const": "service-management"
+        },
+        "store_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dataset_epoch": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "activation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "iri_namespace": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "after": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "service",
+        "store_id",
+        "dataset_epoch",
+        "activation_id",
+        "created_at",
+        "iri_namespace"
+      ],
+      "properties": {
+        "schema": {
+          "const": "owner.store-metadata.v1"
+        },
+        "service": {
+          "const": "service-management"
+        },
+        "store_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dataset_epoch": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "activation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "iri_namespace": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "journal_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "lineage_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "activation_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "$comment": "Owner-local read only. Exact expected plan ID/hash, before/after lineage, activated journal and current physical binding are checked by StoreIdentity.transition_inspect. No transition is applied or recovered by inspection."
+}
