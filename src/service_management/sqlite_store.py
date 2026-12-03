@@ -57,7 +57,7 @@ MIGRATION_3 = (
 
 
 class SQLiteUnitOfWork:
-    def __init__(self, database: str | Path, *, timeout: float = 5.0, identity_mode: str = "legacy"):
+    def __init__(self, database: str | Path, *, timeout: float = 5.0, identity_mode: str = "legacy", expected_metadata=None):
         if str(database) == ":memory:":
             raise ValueError("use an explicit file database for durable per-command connections")
         if identity_mode not in {"legacy", "required"}:
@@ -74,6 +74,10 @@ class SQLiteUnitOfWork:
         connection=self._connect()
         try:self._expected_metadata=metadata_from(connection)
         finally:connection.close()
+        if expected_metadata is not None:
+            from .store_identity import StoreMetadata
+            expected=expected_metadata if isinstance(expected_metadata,StoreMetadata) else StoreMetadata.parse(expected_metadata)
+            if self._expected_metadata!=expected:raise ServiceError("store_identity_mismatch")
 
     @classmethod
     def initialize(cls, database, *, ancestry=None, **kwargs):

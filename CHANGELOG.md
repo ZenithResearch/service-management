@@ -19,6 +19,7 @@
   never capture a build-time token in the cached gateway composition.
 
 ### Fixed
+- Pin previously admitted owner metadata at adapter construction — a supported move between identity review and startup must not silently widen a local reader's activation binding.
 - Reject copied-store restores and stale migration reviews before activation, and scope activity ordinals to each Case — concurrent writers and hidden audit gaps must not bypass dataset or reader boundaries.
 - Pin CI's Runtime checkout to its public Wallet compatibility fix — the native integration build can resolve every Git dependency from public source.
 - Add explicit recovery to the opt-in development Runtime authority and exercise Runtime restart and synthetic native verification in CI — pending handoffs can recover across acknowledgement loss and process restarts under the full integration suite.
