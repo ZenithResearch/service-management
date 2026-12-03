@@ -26,9 +26,19 @@ MAX_CONFIGURATION_BYTES = 65_536
 MAX_AUTHORITY_BYTES = 1_048_576
 MAX_PACKET_BYTES = 65_536 + 16_384 + 69
 MAX_CONTEXT_BYTES = 65_536
+MAX_RUNTIME_REQUEST_BYTES = 2_097_152
+MAX_RUNTIME_PACKET_BYTES = MAX_RUNTIME_REQUEST_BYTES + 16_384 + 69
+MAX_RUNTIME_AUTHORITY_BYTES = 4_400_000
 DENIAL = b"castalia wallet service command denied\n"
 HEX64 = re.compile(r"^[a-f0-9]{64}$", re.ASCII)
 REPLACEMENT_ADVANCE = "case.plan.replacement.advance"
+RUNTIME_HANDOFF_PROFILE = "castalia.wallet-service-command.runtime-owner-handoff.v1"
+STORE_ID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", re.ASCII)
+RUNTIME_HANDOFF_REQUESTS = {
+    "owner.store-query.v1": {"store.describe"},
+    "owner.runtime-query.v1": {"handoff.inspect", "run.effect-settlement"},
+    "owner.runtime-command.v1": {"handoff.consume", "handoff.retire", "run.cancel"},
+}
 
 
 def _read_pinned(path: Path, digest: str, maximum: int, *, executable: bool) -> bytes:
@@ -64,11 +74,13 @@ def _read_pinned(path: Path, digest: str, maximum: int, *, executable: bool) -> 
             os.close(descriptor)
 
 
-def _envelope(raw: bytes, *, schema: str, packet_maximum: int) -> bytes:
+def _envelope(raw: bytes, *, schema: str, packet_maximum: int,
+              runtime_handoff: bool = False) -> bytes:
     try:
-        if not 0 < len(raw) <= MAX_AUTHORITY_BYTES:
+        envelope_maximum = MAX_RUNTIME_AUTHORITY_BYTES if runtime_handoff else MAX_AUTHORITY_BYTES
+        if not 0 < len(raw) <= envelope_maximum:
             raise ValueError
-        value = load_json(raw)
+        value = load_json(raw, maximum=envelope_maximum) if runtime_handoff else load_json(raw)
         if (set(value) != {"schema", "packet_hex", "signed_context_hex"}
                 or value["schema"] != schema):
             raise ValueError
@@ -158,7 +170,7 @@ class CastaliaWalletServiceAuthority:
 class CastaliaWalletRuntimeAuthority(CastaliaWalletServiceAuthority):
     """Pinned Runtime command/query authority with explicit command recovery."""
 
-    def _check_profile(self) -> None:
+    def _check_profile(self) -> dict | None:
         _read_pinned(self.executable, self.executable_sha256,
                      MAX_EXECUTABLE_BYTES, executable=True)
         raw = _read_pinned(self.configuration, self.configuration_sha256,
@@ -167,12 +179,24 @@ class CastaliaWalletRuntimeAuthority(CastaliaWalletServiceAuthority):
             value = load_json(raw)
             required = {"schema", "native_configuration", "native_configuration_sha256",
                         "wallet_root", "application", "store_binding", "expected_state"}
-            if (not isinstance(value, dict) or set(value) != required
-                    or value["schema"] != "castalia.wallet-service-command.v1"
-                    or value["application"] != "runtime"
-                    or not isinstance(value["store_binding"], dict)
+            if not isinstance(value, dict) or value.get("application") != "runtime":
+                raise ValueError
+            schema = value.get("schema")
+            if schema == RUNTIME_HANDOFF_PROFILE:
+                required.add("owner_runtime_store")
+            elif schema != "castalia.wallet-service-command.v1":
+                raise ValueError
+            if (set(value) != required or not isinstance(value["store_binding"], dict)
                     or value["store_binding"].get("application") != "runtime"):
                 raise ValueError
+            if schema == RUNTIME_HANDOFF_PROFILE:
+                store = value["owner_runtime_store"]
+                if (not isinstance(store, dict) or set(store) != {"store_id", "dataset_epoch"}
+                        or any(not isinstance(identifier, str) or not STORE_ID.fullmatch(identifier)
+                               for identifier in store.values())):
+                    raise ValueError
+                return store
+            return None
         except (ServiceError, UnicodeError, ValueError, TypeError):
             raise ServiceError("forbidden") from None
 
@@ -203,10 +227,18 @@ class CastaliaWalletRuntimeAuthority(CastaliaWalletServiceAuthority):
         # Reuse the pinned process transport, then enforce Runtime's larger
         # packet ceiling and application-specific envelope schema.
         try:
-            value = load_json(raw)
+            store = self._check_profile()
+            value = load_json(raw, maximum=MAX_RUNTIME_REQUEST_BYTES) if store is not None else load_json(raw)
             if canonical(value).encode("utf-8") != raw:
                 raise ServiceError("invalid_command")
-            self._check_profile()
+            if store is not None:
+                schema = value.get("schema")
+                operation = value.get("operation")
+                if (not isinstance(operation, str) or not isinstance(schema, str)
+                        or operation not in RUNTIME_HANDOFF_REQUESTS.get(schema, ())
+                        or value.get("expected_store") != store
+                        or (mode == "query") != (schema != "owner.runtime-command.v1")):
+                    raise ServiceError("forbidden")
             result = subprocess.run(
                 [str(self.executable), mode, "--config", str(self.configuration),
                  "--config-sha256", self.configuration_sha256],
@@ -221,8 +253,11 @@ class CastaliaWalletRuntimeAuthority(CastaliaWalletServiceAuthority):
             raise ServiceError("forbidden")
         if result.returncode != 0 or result.stderr:
             raise UnknownAdmissionOutcome()
-        evidence = _envelope(result.stdout, schema="runtime.secs-envelope.v1",
-                             packet_maximum=2_097_152 + 16_384 + 69)
+        evidence = _envelope(
+            result.stdout, schema="runtime.secs-envelope.v1",
+            packet_maximum=MAX_RUNTIME_PACKET_BYTES,
+            runtime_handoff=store is not None,
+        )
         try:
             self._check_profile()
         except ServiceError:

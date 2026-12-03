@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Recognize the scoped Runtime owner-handoff Wallet profile — bind the exact Store probe, handoff commands and settlement reads to the selected owner.
 - Look up the exact recorded Matrix delivery for a Case reply — retain current Case and route bindings without projecting message bodies.
 - Compose the separately scoped replacement continuation worker — advance only retained intents for exact Cases with selected native Service and Runtime authority.
 - Compose the exact Runtime Procedure publication read in the Service owner — scope proposal provenance verification to one reviewed native actor, Case and Procedure source.
