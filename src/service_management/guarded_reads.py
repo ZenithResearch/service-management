@@ -5,8 +5,9 @@ from .delivery import public_handoff
 from .guarded_service import GuardedService
 from .semantic_profile import ZN
 from .proposal_reads import OPERATION as LIST_PROPOSALS, list_proposals
+from .case_matrix_evidence import LOOKUP as MATRIX_LOOKUP, lookup_delivery
 
-OPERATIONS=frozenset({'case.execution-map.list','case.execution-map.inspect','case.handling.inspect','case.object.read','case.plan.inspect','case.release.inspect','case.replacement.inspect',LIST_PROPOSALS})
+OPERATIONS=frozenset({'case.execution-map.list','case.execution-map.inspect','case.handling.inspect','case.object.read','case.plan.inspect','case.release.inspect','case.replacement.inspect',LIST_PROPOSALS,MATRIX_LOOKUP})
 
 
 def execute(service,tx,query,metadata,now,*,verified=None,cursor_key=None):
@@ -19,6 +20,14 @@ def execute(service,tx,query,metadata,now,*,verified=None,cursor_key=None):
     case_ref=repository.validate_projection(c,'Case',case.as_dict());request_ref=repository.validate_projection(c,'Request',request.as_dict())
     binding={key:getattr(metadata,key) for key in ('store_id','dataset_epoch','activation_id')}
     op,p=query.operation,query.payload
+    if op == MATRIX_LOOKUP:
+        if verified is None or verified.call.mode != 'verified_call' or gs.lane(c,case.id) != 'guarded_v2' or case.state == 'closed':
+            raise ServiceError('forbidden')
+        policy = gs.policy_ref(c,case.id)
+        policy_data = repository.read_policy(c,policy)
+        GuardedService._entity(policy_data,verified.call.subject)
+        return lookup_delivery(repository,tx,(case,request,policy,policy_data,case_ref,request_ref),
+                               store=binding,payload=p,now_ms=int(now*1000))
     if op=='case.handling.inspect':
         guarded=gs.lane(c,case.id)=='guarded_v2';policy=gs.policy_ref(c,case.id) if guarded else None
         summary=None

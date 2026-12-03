@@ -44,6 +44,7 @@
                 "case.execution-map.inspect",
                 "case.execution-map.list",
                 "case.handling.inspect",
+                "case.matrix.delivery.lookup",
                 "case.object.read",
                 "case.plan.inspect",
                 "case.plan.proposal.list",
@@ -9281,6 +9282,91 @@
                           "Case",
                           "ServiceRequest"
                         ]
+                      }
+                    }
+                  },
+                  "expected_store": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "store_id",
+                      "dataset_epoch"
+                    ],
+                    "properties": {
+                      "store_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "dataset_epoch": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "operation": {
+                    "const": "case.matrix.delivery.lookup"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "payload": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "ack_source",
+                      "correlation_id"
+                    ],
+                    "properties": {
+                      "ack_source": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "homeserver_id",
+                          "room_id",
+                          "event_id"
+                        ],
+                        "properties": {
+                          "homeserver_id": {
+                            "type": "string",
+                            "format": "iri",
+                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                          },
+                          "room_id": {
+                            "type": "string",
+                            "maxLength": 512,
+                            "pattern": "^![^\\s\\x00-\\x1f\\x7f]+(?![\\s\\S])"
+                          },
+                          "event_id": {
+                            "type": "string",
+                            "maxLength": 512,
+                            "pattern": "^\\$[^\\s\\x00-\\x1f\\x7f]+(?![\\s\\S])"
+                          }
+                        }
+                      },
+                      "correlation_id": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^case-response-[a-f0-9]{64}(?![\\s\\S])"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "resource": {
+                    "properties": {
+                      "kind": {
+                        "const": "Case"
                       }
                     }
                   },

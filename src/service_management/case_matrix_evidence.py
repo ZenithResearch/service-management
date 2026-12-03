@@ -15,6 +15,7 @@ from .semantic_profile import SOURCE_SCHEMA, ZN
 
 DELIVERY = "case.matrix.delivery.record"
 RESPONSE = "case.matrix.response.record"
+LOOKUP = "case.matrix.delivery.lookup"
 DELIVERY_SCHEMA = "service.case-matrix-delivery-evidence.v1"
 RESPONSE_SCHEMA = "service.case-matrix-response-evidence.v1"
 DISPATCH_TYPE = "org.zenith.frank.case_dispatch.v1"
@@ -41,18 +42,38 @@ class MatrixEventReader(Protocol):
         ...
 
 
+def _token_schema(prefix):
+    return {"type": "string", "maxLength": 512,
+            "pattern": r"^" + re.escape(prefix) + r"[^\s\x00-\x1f\x7f]+(?![\s\S])"}
+
+
+def _source_schema(iri):
+    return _closed({"homeserver_id": iri, "room_id": _token_schema("!"), "event_id": _token_schema("$")})
+
+
 def payload_schemas(ref, positive, identity, iri, digest):
-    def token(prefix):
-        return {"type": "string", "maxLength": 512,
-                "pattern": r"^" + re.escape(prefix) + r"[^\s\x00-\x1f\x7f]+(?![\s\S])"}
     common = {"request_version": positive, "policy_ref": ref}
     return {
         DELIVERY: _closed({**common, "release_id": identity,
                            "delivery_id": {"type": "string", "pattern": r"^case-delivery-[a-f0-9]{64}(?![\s\S])"},
                            "intent_sha256": digest}),
         RESPONSE: _closed({**common, "delivery_ref": ref,
-                           "source_event": _closed({"homeserver_id": iri, "room_id": token("!"), "event_id": token("$")})}),
+                           "source_event": _source_schema(iri)}),
     }
+
+
+def lookup_schemas(common, ref, positive, identity, iri, digest):
+    correlation = {"type": "string", "pattern": r"^case-response-[a-f0-9]{64}(?![\s\S])"}
+    source = _source_schema(iri)
+    route = _closed({"route_id": identity, "directory_ref": ref, "sender_binding_ref": ref,
+                     "matrix_user_id": _token_schema("@"), "room_id": _token_schema("!"), "homeserver_id": iri,
+                     "response_schema": _closed({"id": iri, "sha256": digest}),
+                     "starts_at_ms": positive, "ends_at_ms": positive})
+    return (_closed({"ack_source": source, "correlation_id": {"anyOf": [correlation, {"type": "null"}]}}),
+            _closed({**common, "ack_source": source, "delivery_ref": ref, "case_ref": ref,
+                     "request_version": positive, "policy_ref": ref, "release_id": identity, "plan_ref": ref,
+                     "node_id": identity, "correlation_id": correlation, "route": route,
+                     "recipient": _closed({"iri": iri, "type": {"enum": ["zn:Entity", "zn:Person", "zn:Agent"]}})}))
 
 
 def _exact(value, keys):
@@ -68,8 +89,21 @@ def _digest(value):
     return type(value) is str and re.fullmatch(r"[a-f0-9]{64}", value) is not None
 
 
+def _valid_source(source):
+    from .guarded_contracts import iri
+    return (_exact(source, SOURCE_EVENT_FIELDS) and iri(source["homeserver_id"])
+            and _token(source["room_id"], "!") and _token(source["event_id"], "$"))
+
+
+def validate_lookup(payload):
+    _reject(_exact(payload, ("ack_source", "correlation_id")) and _valid_source(payload["ack_source"]), "invalid_command")
+    correlation = payload["correlation_id"]
+    _reject(correlation is None or type(correlation) is str
+            and re.fullmatch(r"case-response-[a-f0-9]{64}", correlation) is not None, "invalid_command")
+
+
 def validate_payload(operation, payload):
-    from .guarded_contracts import invalid, iri, ref_shape
+    from .guarded_contracts import invalid, ref_shape
     if operation == DELIVERY:
         if (not identifier(payload["release_id"]) or not _digest(payload["intent_sha256"])
                 or type(payload["delivery_id"]) is not str
@@ -77,9 +111,7 @@ def validate_payload(operation, payload):
             invalid()
     else:
         ref_shape(payload["delivery_ref"])
-        source = payload["source_event"]
-        if (not _exact(source, SOURCE_EVENT_FIELDS) or not iri(source["homeserver_id"])
-                or not _token(source["room_id"], "!") or not _token(source["event_id"], "$")):
+        if not _valid_source(payload["source_event"]):
             invalid()
 
 
@@ -206,6 +238,27 @@ def event_artifact_id(source_event):
     # Both kinds share the same uniqueness domain. The same Matrix event cannot
     # acquire a second identity in another Case or with a different evidence role.
     return "case-matrix-event-" + content_digest([source_event[key] for key in SOURCE_EVENT_FIELDS])[:48]
+
+
+def lookup_delivery(repository, tx, context, *, store, payload, now_ms):
+    """Current guarded dispatch projection from one already-committed ACK event."""
+    case, request, policy, _, case_ref, _ = context
+    source, correlation = payload["ack_source"], payload["correlation_id"]
+    connection = tx._connection
+    value = repository._current(connection, ZN + "Artifact", event_artifact_id(source))
+    _reject(value is not None, "not_found")
+    delivery_ref = value.as_dict()
+    artifact = load_delivery(repository, connection, case.id, delivery_ref)
+    observation = artifact["observation"]
+    ack, scope = observation["ack"], observation["intent"]["owner_scope"]
+    _reject(source == artifact["source_event"] == {key: ack[key] for key in SOURCE_EVENT_FIELDS}
+            and (correlation is None or ack["correlation_id"] == correlation), "not_found")
+    release = selected_release(tx, context, artifact["release_id"])
+    check_owner_scope(repository, tx, context, store=store, release=release, observation=observation, now_ms=now_ms)
+    return {"case_id": case.id, "owner_observation": store, "ack_source": source, "delivery_ref": delivery_ref,
+            "case_ref": case_ref, "request_version": request.version, "policy_ref": policy,
+            "release_id": scope["release_id"], "plan_ref": scope["plan_ref"], "node_id": scope["node_id"],
+            "correlation_id": ack["correlation_id"], "route": scope["route"], "recipient": scope["recipient"]}
 
 
 def selected_release(tx, context, release_id):

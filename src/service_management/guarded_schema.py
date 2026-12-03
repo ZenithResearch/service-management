@@ -146,6 +146,7 @@ def _guarded_read_schemas_cached():
     source=_closed({'id':ID,'version':POS,'case_id':ID})
     cases=legacy_result_schema()['properties']['case']['anyOf'][0]
     schemas={
+      matrix_evidence.LOOKUP: matrix_evidence.lookup_schemas(common,ref,POS,ID,IRI,HASH),
       LIST_PROPOSALS: (_closed({'limit':{'type':'integer','minimum':1,'maximum':100},'cursor':nullable({'type':'string','maxLength':8192})}),
           _closed({**common,'rows':arr(_closed({'proposal_ref':ref,'origin_ref':ref,'initial_release_candidate':{'type':'boolean'},
                    'procedure_id':ID,'process_version':ID}),100),

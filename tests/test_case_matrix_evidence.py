@@ -5,7 +5,7 @@ import unittest
 
 from service_management import case_matrix_evidence as matrix_evidence
 from service_management.case_matrix_evidence import (
-    DELIVERY, DELIVERY_SCHEMA, DISPATCH_TYPE, RESPONSE, RESPONSE_SCHEMA, RESPONSE_TYPE,
+    DELIVERY, DELIVERY_SCHEMA, DISPATCH_TYPE, LOOKUP, RESPONSE, RESPONSE_SCHEMA, RESPONSE_TYPE,
 )
 from service_management.contracts import canonical
 from service_management.guarded_client import StrictValidator, validate_result
@@ -143,6 +143,36 @@ class CaseMatrixEvidenceTests(unittest.TestCase):
 
     def acknowledge(self):
         return self.send(self.delivery_command())["artifact_ref"]
+
+    def lookup(self, **changes):
+        scope = ReadScope("matrix-evidence-lookup", ("requests",), False, frozenset({LOOKUP}), frozenset(),
+                          self.owner.metadata.store_id, self.owner.metadata.dataset_epoch)
+        self.owner.service.read_verifier = ScopedReadVerifier(self.owner.receiver, lambda actor, query, now: scope)
+        query = {"schema": "service.query.v2", "request_id": "lookup-matrix-delivery", "operation": LOOKUP,
+                 "resource": {"kind": "Case", "id": "case-1"},
+                 "expected_store": {key: getattr(self.owner.metadata,key) for key in ("store_id","dataset_epoch")},
+                 "payload": {"ack_source": {key: self.ack[key] for key in matrix_evidence.SOURCE_EVENT_FIELDS},
+                             "correlation_id": self.ack["correlation_id"], **changes}}
+        return ReadClient(lambda path, body, evidence: self.owner.service.query_v2(body, evidence)).query(query)["data"]
+
+    def test_delivery_lookup_resolves_only_exact_current_case_scoped_ack_without_body(self):
+        register_namespace(self.owner.store,"requests","request-")
+        self.owner.error("not_found", self.lookup)
+        reference = self.acknowledge()
+        found = self.lookup()
+        self.assertEqual(found["delivery_ref"],reference)
+        self.assertEqual(found["case_ref"],self.case_ref)
+        self.assertEqual(found["policy_ref"],self.owner.policy)
+        self.assertEqual(found["route"]["sender_binding_ref"],self.binding)
+        self.assertEqual(found,self.lookup(correlation_id=None))
+        self.assertNotIn("message_bytes",canonical(found))
+        self.assertNotIn("observation",set(found))
+        self.owner.error("not_found",lambda: self.lookup(correlation_id="case-response-"+"0"*64))
+        self.owner.error("not_found",lambda: self.lookup(ack_source=found["ack_source"]|{"event_id":"$other"}))
+
+        self.owner.execute(matrix.OPERATION,{"action":"revoke","request_version":4,"previous_ref":self.binding,
+            "policy_ref":self.owner.policy,"reason":"Owner withdrawn route"})
+        self.owner.error("forbidden",self.lookup)
 
     def counts(self):
         tables = ("owner_case_artifacts", "owner_guarded_decisions", "owner_guarded_releases", "service_outbox")

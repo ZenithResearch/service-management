@@ -128,7 +128,17 @@ def validate_guarded_read(action,result):
         if value['store_id']!=result['store']['store_id'] or kind is not None and value['object_type']!=ZN+kind or id is not None and value['canonical_id']!=id:raise ValueError('guarded read reference mismatch')
     op=action.operation
     from .proposal_reads import OPERATION as LIST_PROPOSALS
-    if op == LIST_PROPOSALS:
+    if op == matrix_evidence.LOOKUP:
+        payload, route = action.payload, data['route']
+        source = payload['ack_source']
+        if (data['ack_source'] != source or any(route[key] != source[key] for key in ('homeserver_id','room_id'))
+                or payload['correlation_id'] is not None and data['correlation_id'] != payload['correlation_id']):
+            raise ValueError('Matrix delivery selector mismatch')
+        target(data['case_ref'],'Case',action.resource.id)
+        target(data['delivery_ref'],'Artifact',matrix_evidence.event_artifact_id(source))
+        target(data['policy_ref'],'Artifact');target(data['plan_ref'],'CasePlan')
+        target(route['directory_ref'],'Artifact');target(route['sender_binding_ref'],'Artifact')
+    elif op == LIST_PROPOSALS:
         from .semantic_profile import HANDLING_SCHEMA, SOURCE_SCHEMA, SemanticProfile
         rows = data['rows']
         if (len(rows) > action.payload['limit'] or data['complete'] != (data['next_cursor'] is None)

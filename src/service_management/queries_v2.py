@@ -13,8 +13,9 @@ from .contracts import Command, Resource, canonical, identifier, load_json
 from .errors import ServiceError
 from .store_identity import StoreMetadata, metadata_from, _uuid
 from .proposal_reads import OPERATION as LIST_PROPOSALS
+from .case_matrix_evidence import LOOKUP as MATRIX_LOOKUP, validate_lookup
 
-GUARDED_READ_OPERATIONS=frozenset({"case.execution-map.list","case.execution-map.inspect","case.handling.inspect","case.object.read","case.plan.inspect","case.release.inspect","case.replacement.inspect",LIST_PROPOSALS})
+GUARDED_READ_OPERATIONS=frozenset({"case.execution-map.list","case.execution-map.inspect","case.handling.inspect","case.object.read","case.plan.inspect","case.release.inspect","case.replacement.inspect",LIST_PROPOSALS,MATRIX_LOOKUP})
 QUERY_RESOURCES = {"store.describe": "Store", "case.list": "CaseCollection", "case.inspect": "Case", "case.activity": "Case", "request.inspect": "ServiceRequest", "command.result.get": None}
 QUERY_RESOURCES.update({op:"Case" for op in GUARDED_READ_OPERATIONS})
 READ_OPERATIONS = frozenset(QUERY_RESOURCES)
@@ -74,6 +75,8 @@ class QueryV2:
             if (set(p) != {"limit", "cursor"} or type(p["limit"]) is not int or not 1 <= p["limit"] <= 100
                     or p["cursor"] is not None and (not isinstance(p["cursor"], str) or len(p["cursor"]) > 8192)):
                 raise ServiceError("invalid_command")
+        elif op == MATRIX_LOOKUP:
+            validate_lookup(p)
         elif op in ("case.object.read","case.execution-map.inspect"):
             from .guarded_contracts import ref_shape
             key="map_ref" if op=="case.execution-map.inspect" else "ref"

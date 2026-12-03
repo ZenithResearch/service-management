@@ -150,7 +150,8 @@ class BoundedWorker:
 
 class ApplicationComposition:
     def __init__(self, config, *, inbound_verifier=None, read_verifier=None, runtime_authority: RuntimeAuthority | None = None,
-                 replacement_authority=None, procedure_origin_reader=None):
+                 replacement_authority=None, procedure_origin_reader=None,
+                 frank_ack_reader=None, matrix_event_reader=None):
         if not isinstance(config, CompositionConfig):
             raise TypeError("validated CompositionConfig required")
         self.config, self.stopped = config, threading.Event()
@@ -187,7 +188,8 @@ class ApplicationComposition:
         self.service = Service(self.storage, verifier=verifier, environment=config.environment,
             allow_local_dev_untrusted=config.local_dev_untrusted, runtime=self.runtime, projection=self.projection, read_verifier=read_verifier,
             semantic_repository=semantic,guarded_store=expected,require_guarded_activation=config.require_guarded_activation,
-            procedure_origin_reader=procedure_origin_reader)
+            procedure_origin_reader=procedure_origin_reader, frank_ack_reader=frank_ack_reader,
+            matrix_event_reader=matrix_event_reader)
         self.delivery = OutboxDelivery(self.storage, self.runtime)
         self._cursor, self._rebuild = "", None
         self._started, self.workers = False, {}
@@ -291,8 +293,9 @@ class ApplicationComposition:
 
 def build_application(config: CompositionConfig, *, inbound_verifier=None, read_verifier=None,
                       runtime_authority: RuntimeAuthority | None = None, replacement_authority=None,
-                      procedure_origin_reader=None) -> ApplicationComposition:
+                      procedure_origin_reader=None, frank_ack_reader=None, matrix_event_reader=None) -> ApplicationComposition:
     """Trusted factory; the CLI cannot invent or select an outbound native signer."""
     return ApplicationComposition(config, inbound_verifier=inbound_verifier, read_verifier=read_verifier,
                                   runtime_authority=runtime_authority, replacement_authority=replacement_authority,
-                                  procedure_origin_reader=procedure_origin_reader)
+                                  procedure_origin_reader=procedure_origin_reader,frank_ack_reader=frank_ack_reader,
+                                  matrix_event_reader=matrix_event_reader)
