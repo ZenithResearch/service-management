@@ -28,6 +28,7 @@ MAX_PACKET_BYTES = 65_536 + 16_384 + 69
 MAX_CONTEXT_BYTES = 65_536
 DENIAL = b"castalia wallet service command denied\n"
 HEX64 = re.compile(r"^[a-f0-9]{64}$", re.ASCII)
+REPLACEMENT_ADVANCE = "case.plan.replacement.advance"
 
 
 def _read_pinned(path: Path, digest: str, maximum: int, *, executable: bool) -> bytes:
@@ -227,3 +228,61 @@ class CastaliaWalletRuntimeAuthority(CastaliaWalletServiceAuthority):
         except ServiceError:
             raise UnknownAdmissionOutcome() from None
         return evidence
+
+
+class CastaliaWalletReplacementAuthority(CastaliaWalletServiceAuthority):
+    """Continue exact previously approved replacement intents under a worker grant."""
+
+    def __init__(self, *, expected_store, **configuration):
+        from .store_identity import store_selector
+        self.expected_store = store_selector(expected_store)
+        super().__init__(**configuration)
+
+    def _check_profile(self):
+        from .contracts import identifier
+        _read_pinned(self.executable, self.executable_sha256, MAX_EXECUTABLE_BYTES, executable=True)
+        profile = load_json(_read_pinned(self.configuration, self.configuration_sha256,
+                                         MAX_CONFIGURATION_BYTES, executable=False))
+        required={"schema", "native_configuration", "native_configuration_sha256", "wallet_root", "application",
+                  "store_binding", "expected_state", "service_v2"}
+        if (set(profile)!=required or profile["schema"]!="castalia.wallet-service-command.service-v2.v1"
+                or profile["application"]!="service" or not isinstance(profile["store_binding"],dict)
+                or profile["store_binding"].get("application")!="service"):
+            raise ServiceError("forbidden")
+        selection=profile["service_v2"]
+        if (not isinstance(selection,dict) or set(selection)!={"expected_store","grants"}
+                or selection["expected_store"]!=self.expected_store or not isinstance(selection["grants"],list)
+                or not 1<=len(selection["grants"])<=128):
+            raise ServiceError("forbidden")
+        cases=[]
+        for grant in selection["grants"]:
+            if (not isinstance(grant,dict) or set(grant)!={"operation","resource"}
+                    or grant["operation"]!=f"service.{REPLACEMENT_ADVANCE}.v2"
+                    or not isinstance(grant["resource"],str) or not grant["resource"].startswith("cases/")
+                    or not identifier(grant["resource"][len("cases/"):])):
+                raise ServiceError("forbidden")
+            cases.append(grant["resource"][len("cases/"):])
+        if len(set(cases))!=len(cases):
+            raise ServiceError("forbidden")
+        self.case_ids=tuple(sorted(cases))
+
+    def _advance(self, mode, value):
+        from .guarded_contracts import GuardedCommand
+        body=canonical(value).encode()
+        action=GuardedCommand.parse(body)
+        self._check_profile()
+        if (action.operation!=REPLACEMENT_ADVANCE or action.resource.id not in self.case_ids
+                or any(self.expected_store[key]!=item for key,item in action.expected_store.items())):
+            raise ServiceError("forbidden")
+        try:
+            return self._invoke(mode,body)
+        except UnknownAdmissionOutcome:
+            raise ServiceError("handoff_unresolved") from None
+
+    def issue(self, command):
+        return self._advance("issue",command)
+
+    __call__ = issue
+
+    def resume(self, command):
+        return self._advance("resume",command)

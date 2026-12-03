@@ -20,13 +20,17 @@ class ReplacementContinuation:
         def read(tx):
             c=tx._connection
             if not gs.exists(c,'owner_replacement_intents'):return []
-            rows=c.execute("SELECT id FROM owner_replacement_intents WHERE id>? AND state NOT IN ('released','expired','invalidated','needs_disposition','cancellation_conflict','blocked_carry') ORDER BY id LIMIT ?",(after,limit)).fetchall()
+            cases=getattr(self.authority,'case_ids',None)
+            base="SELECT id FROM owner_replacement_intents WHERE id>? AND state NOT IN ('released','expired','invalidated','needs_disposition','cancellation_conflict','blocked_carry')"
+            clause=(' AND case_id IN ('+','.join('?' for _ in cases)+')') if cases is not None else ''
+            rows=c.execute(base+clause+' ORDER BY id LIMIT ?',(after,*(cases or ()),limit)).fetchall()
             return [gs.read_record(c,'owner_replacement_intents',row[0]) for row in rows]
         return self.service.storage.transact(read)
 
     def reconcile(self,intent_id):
         def prepare(tx):
             c=tx._connection;metadata=self.service.storage.identity.guard(c,required=True)
+            self.service.require_guarded_store(metadata)
             value=gs.read_record(c,'owner_replacement_intents',intent_id)
             if value is None:raise ServiceError('not_found')
             if value['state'] in gs.TERMINAL_INTENTS or value['state']=='cancellation_conflict':raise ServiceError('invalid_transition')

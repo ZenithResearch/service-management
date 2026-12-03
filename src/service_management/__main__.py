@@ -8,7 +8,7 @@ from .queries_v2 import ScopedReadVerifier
 from .scoped_read_policy import FileScopedReadPolicy
 from .http_api import make_server
 from .errors import ServiceError
-from .wallet_service_authority import CastaliaWalletRuntimeAuthority
+from .wallet_service_authority import CastaliaWalletReplacementAuthority, CastaliaWalletRuntimeAuthority
 
 
 def main():
@@ -40,6 +40,10 @@ def main():
     parser.add_argument("--runtime-wallet-command-sha256", help="reviewed SHA-256 of Wallet command bytes")
     parser.add_argument("--runtime-wallet-configuration", help="absolute owner-private application=runtime configuration")
     parser.add_argument("--runtime-wallet-configuration-sha256", help="reviewed SHA-256 of Runtime Wallet configuration")
+    parser.add_argument("--replacement-wallet-command")
+    parser.add_argument("--replacement-wallet-command-sha256")
+    parser.add_argument("--replacement-wallet-configuration")
+    parser.add_argument("--replacement-wallet-configuration-sha256")
     args = parser.parse_args()
     native = (args.native_verifier, args.native_verifier_sha256, args.receiver_policy)
     if any(native) and (not all(native) or args.local_dev_untrusted):
@@ -56,6 +60,10 @@ def main():
     if any(runtime_native) and (not all(runtime_native) or not args.runtime_endpoint
                                 or args.local_dev_untrusted):
         parser.error("runtime Wallet command, digests and configuration require a runtime endpoint and production authority")
+    replacement_native=(args.replacement_wallet_command,args.replacement_wallet_command_sha256,
+                        args.replacement_wallet_configuration,args.replacement_wallet_configuration_sha256)
+    if any(replacement_native) and (not all(replacement_native) or not all(runtime_native) or not args.guarded_store or not args.runtime_store):
+        parser.error("replacement continuation requires pinned Service worker and Runtime authority on the reviewed owners")
     inbound = read_verifier = None
     try:
         if all(native):
@@ -75,17 +83,22 @@ def main():
         ) if all(runtime_native) else None
         runtime_store=json.loads(args.runtime_store) if args.runtime_store else None
         guarded_store=json.loads(args.guarded_store) if args.guarded_store else None
+        replacement_authority = CastaliaWalletReplacementAuthority(executable=replacement_native[0],executable_sha256=replacement_native[1],
+            configuration=replacement_native[2],configuration_sha256=replacement_native[3],expected_store=guarded_store,
+            timeout=args.runtime_timeout) if all(replacement_native) else None
         procedure_origin_reader = None
         if all(procedure_origin):
             from .owner_procedure_reader import load_procedure_origin_reader
             procedure_origin_reader = load_procedure_origin_reader(*procedure_origin, timeout=args.runtime_timeout)
         config = CompositionConfig(args.database,semantic_root=args.semantic_root,runtime_store=runtime_store, identity_mode=args.identity_mode, environment=args.environment, local_dev_untrusted=args.local_dev_untrusted,
             guarded_store=guarded_store, require_guarded_activation=all(native),
+            poll_replacements=replacement_authority is not None,
             runtime_endpoint=args.runtime_endpoint, projection_database=args.projection_database, poll_runtime=args.poll_runtime,
             rebuild_projection=args.rebuild_projection, poll_interval=args.poll_interval, max_backoff=args.max_backoff,
             batch_size=args.batch_size, projection_pages=args.projection_pages, runtime_timeout=args.runtime_timeout)
         application = build_application(config, inbound_verifier=inbound, read_verifier=read_verifier,
-                                        runtime_authority=runtime_authority, procedure_origin_reader=procedure_origin_reader)
+                                        runtime_authority=runtime_authority, procedure_origin_reader=procedure_origin_reader,
+                                        replacement_authority=replacement_authority)
     except (OSError, ValueError, TypeError, KeyError, ServiceError):
         parser.error("invalid service-owned composition or authority configuration")
     server = make_server(application.ingress, port=args.port)
