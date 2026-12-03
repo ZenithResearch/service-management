@@ -15,6 +15,7 @@ MANIFEST_MEDIA_TYPE = "application/vnd.zenith.frank-execution-manifest+json"
 PUBLICATION_GET = "procedure.publication.get"
 BINDING_KEYS = ("namespace", "procedure_id", "source_ref", "pin", "manifest",
                 "manifest_input", "manifest_schema_ref")
+MAX_RUNTIME_SUPPORT = 512
 
 
 class ProcedureOriginReader(Protocol):
@@ -49,20 +50,32 @@ def origin_schema():
                     "manifest_schema_ref": _closed({"id": uri, "sha256": digest})})
 
 
-@lru_cache(maxsize=1)
-def _origin_validator():
+def runtime_support_schema():
+    node = {"type": "string", "pattern": r"^[a-z0-9][a-z0-9._-]{0,127}(?![\s\S])"}
+    step = {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\s\S])"}
+    return {"type": "array", "minItems": 1, "maxItems": MAX_RUNTIME_SUPPORT, "uniqueItems": True,
+            "items": _closed({"node_id": node, "step_id": step})}
+
+
+@lru_cache(maxsize=2)
+def _validator(schema):
     from jsonschema import FormatChecker
     from .guarded_client import StrictValidator
-    return StrictValidator(origin_schema(), format_checker=FormatChecker())
+    return StrictValidator(schema(), format_checker=FormatChecker())
 
 
 def validate_origin(value):
-    if not _origin_validator().is_valid(value):
+    if not _validator(origin_schema).is_valid(value):
         raise ServiceError("invalid_command")
     try:
         runtime_owner_binding(value["runtime_store"])
     except ValueError:
         raise ServiceError("invalid_command") from None
+
+
+def validate_runtime_support(value):
+    if not _validator(runtime_support_schema).is_valid(value):
+        raise ServiceError("invalid_command")
 
 
 def _object(value, keys):
@@ -88,6 +101,22 @@ def assert_proposal_binding(content: dict, origin: dict, body: dict, runtime_sto
     if (body.get("runtime_store") != runtime_store or body.get("pin") != origin["pin"]
             or content_digest(compiled) != origin["pin"]["compilation_hash"]
             or not _artifact_input(compiled, origin["manifest_input"])):
+        raise ServiceError("semantic_mismatch")
+
+
+def assert_runtime_support(graph, support: list, compiled: dict, manifest_input: str):
+    if graph is None:
+        raise ServiceError("semantic_mismatch")
+    steps = compiled.get("steps")
+    if not isinstance(steps, list) or any(
+        not isinstance(step, dict) or not runtime_id(step.get("step_id"))
+        or not isinstance(step.get("bindings"), dict) for step in steps
+    ):
+        raise ServiceError("runtime_contract")
+    input_binding = {"source": "run_input", "name": manifest_input}
+    step_ids = {step["step_id"] for step in steps if input_binding in step["bindings"].values()}
+    node_ids = {node["id"] for node in graph["nodes"]}
+    if {row["step_id"] for row in support} != step_ids or any(row["node_id"] not in node_ids for row in support):
         raise ServiceError("semantic_mismatch")
 
 

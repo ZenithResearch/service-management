@@ -59,7 +59,11 @@ The owner builds reviewer identity and command digests from the native verifier.
 payload contains `request_version`, the existing handling `content`, and a
 `procedure_origin` witness with the exact Runtime store/epoch/activation,
 Procedure namespace and ID, source and publication references, compiled pin,
-Frank manifest reference, declarative input name, and manifest schema pin.
+Frank manifest reference, declarative input name, and manifest schema pin. A
+separate `runtime_support` array supplies 1–512 unique exact `{node_id,step_id}`
+pairs. The authored handling graph supplies the node IDs, including nodes
+without Runtime support. The independently verified compilation supplies all
+and only the step IDs bound to the exact Frank manifest input.
 `case.plan.proposal.publish` retains its original payload and meaning.
 
 For each fresh generated proposal, Service checks the verified subject and
@@ -75,7 +79,8 @@ manifest before committing.
 
 Service appends its own immutable Case-scoped origin artifact to the proposal's
 `source_refs`. The artifact identifies the exact proposal, submitted handling
-digest, original command digest, verified subject and Procedure publication.
+digest, original command digest, verified subject and Procedure publication. It retains the exact support rows
+and their canonical digest.
 Service recognizes origin only from its own manifest evidence. A caller's
 source body stays ordinary evidence, and a caller cannot reuse a retained
 origin artifact in a new proposal. Exact authorized retries return the stored

@@ -20,6 +20,11 @@ def jsonld_ref(value, id, revision):
             "sha256": content_digest(value), "byteLength": len(raw)}
 
 
+def handling_node(id, kind="task"):
+    return {"id": id, "label": id, "kind": kind, "instructions": "Follow the reviewed handling",
+            "content_refs": [], "responsibility": None, "evidence_requirements": [], "review_requirement_ids": []}
+
+
 class PublicationReader:
     def __init__(self, observation):
         self.observation = observation
@@ -44,7 +49,15 @@ class GeneratedProposalTests(unittest.TestCase):
         self.binding = deepcopy(runtime.expected_store)
         self.pin = runtime.publish("procedure-v1", {"manifest": {"kind": "artifact"}, "other": {"kind": "artifact"}})
         self.draft = {"synthetic": "Reviewed source draft"}
-        runtime.versions[self.pin["process_version"]]["source_draft"] = self.draft
+        retained = runtime.versions[self.pin["process_version"]]
+        retained["source_draft"] = self.draft
+        retained["compiled"]["steps"] = [
+            {"step_id": "capture", "bindings": {"source": {"source": "run_input", "name": "manifest"}}},
+            {"step_id": "review", "bindings": {"source": {"source": "run_input", "name": "manifest"}}},
+            {"step_id": "other-only", "bindings": {"source": {"source": "run_input", "name": "other"}}},
+        ]
+        self.pin["compilation_hash"] = content_digest(retained["compiled"])
+        self.support = [{"node_id": "intake", "step_id": "capture"}, {"node_id": "quality", "step_id": "review"}]
         b = dict(self.binding)
         manifest = {"content_hash": "a" * 64, "media_type": MANIFEST_MEDIA_TYPE, "byte_length": 123}
         manifest_ref = self.owner.execute("case.plan.manifest.prepare", {
@@ -61,7 +74,11 @@ class GeneratedProposalTests(unittest.TestCase):
         self.content = {
             "schema": "case-handling-plan.v1", "case_ref": case_ref, "request_ref": request_ref,
             "obligation": case.obligation, "instructions": "Inspect and prepare a quote",
-            "inputs": {}, "constraints": [], "source_refs": [], "review_requirements": [], "handling_graph": None,
+            "inputs": {}, "constraints": [], "source_refs": [], "review_requirements": [],
+            "handling_graph": {
+                "nodes": [handling_node("intake"), handling_node("quality"), handling_node("contact", "milestone")],
+                "edges": [{"id": "capture-first", "from": "quality", "to": "intake", "kind": "depends_on"}],
+            },
             "runtime": {"runtime_store": b, "pin": self.pin, "inputs": {"manifest": manifest, "other": manifest},
                         "manifest_ref": manifest_ref},
         }
@@ -95,10 +112,11 @@ class GeneratedProposalTests(unittest.TestCase):
                                          "jsonld": projection})
         self.owner.service.procedure_origin_reader = self.reader
 
-    def command(self, *, origin=None, content=None, id="generated"):
+    def command(self, *, origin=None, content=None, support=None, id="generated"):
         return self.owner.v2(GENERATED_PROPOSAL, {
             "request_version": 4, "content": content if content is not None else deepcopy(self.content),
             "procedure_origin": origin if origin is not None else deepcopy(self.origin),
+            "runtime_support": support if support is not None else deepcopy(self.support),
         }, id=id)
 
     def send(self, command=None):
@@ -133,9 +151,11 @@ class GeneratedProposalTests(unittest.TestCase):
             "namespace": "anima", "expected_store": self.binding,
             "payload": {key: self.origin[key] for key in ("procedure_id", "source_ref", "pin")},
         })
-        proposal = self.read(result["artifact_ref"])["record"]
+        proposal = self.owner.read("case.object.read", {"ref": result["artifact_ref"]})["document"]["record"]
         origin_ref, = proposal["source_refs"]
-        proof = self.read(origin_ref)
+        origin_observation = self.owner.read("case.object.read", {"ref": origin_ref})
+        self.assertEqual(origin_observation["object_ref"], origin_ref)
+        proof = origin_observation["document"]
         self.assertTrue(is_owner_origin(proof))
         self.assertEqual(proof["record"]["source_refs"], [self.content["runtime"]["manifest_ref"]])
         self.assertEqual(proof["record"]["body"], {
@@ -144,7 +164,8 @@ class GeneratedProposalTests(unittest.TestCase):
             "request_ref": self.content["request_ref"], "policy_ref": self.owner.policy, "subject_id": "operator",
             "command_digest": GuardedCommand.parse(canonical(command).encode()).digest,
             "handling_sha256": content_digest(self.content), "procedure": self.origin,
-            "publication": self.reader.observation,
+            "publication": self.reader.observation, "runtime_support": self.support,
+            "runtime_support_sha256": content_digest(self.support),
         })
         scope = self.owner.store.transact(lambda tx: tx._connection.execute(
             "SELECT case_id FROM owner_case_artifacts WHERE object_id=? AND object_revision=?",
@@ -217,7 +238,7 @@ class GeneratedProposalTests(unittest.TestCase):
         self.assertEqual(self.send(command), original)
         self.assertEqual(len(self.reader.calls), 1)
         changed = deepcopy(command)
-        changed["payload"]["content"]["instructions"] = "Changed"
+        changed["payload"]["runtime_support"][0]["node_id"] = "quality"
         self.owner.error("idempotency_conflict", lambda: self.send(changed))
         self.owner.receiver.allowed = False
         self.owner.error("forbidden", lambda: self.send(command))
@@ -227,7 +248,8 @@ class GeneratedProposalTests(unittest.TestCase):
         for key, value in (("manifest_input", "other"), ("namespace", "different")):
             with self.subTest(key=key):
                 origin = {**deepcopy(self.origin), key: value}
-                self.owner.error("runtime_contract", lambda: self.send(self.command(origin=origin)))
+                support = [{"node_id": "intake", "step_id": "other-only"}] if key == "manifest_input" else self.support
+                self.owner.error("runtime_contract", lambda: self.send(self.command(origin=origin, support=support)))
         for key in ("source_ref", "publication_ref"):
             with self.subTest(key=key):
                 origin = deepcopy(self.origin)
@@ -264,6 +286,36 @@ class GeneratedProposalTests(unittest.TestCase):
         content = {**self.content, "source_refs": [ordinary]}
         legacy = self.owner.execute("case.plan.proposal.publish", {"request_version": 4, "content": content})
         self.assertEqual(self.read(legacy["artifact_ref"])["record"], content)
+
+    def test_support_requires_exact_compiled_coverage_and_authored_nodes(self):
+        unknown_node = [{"node_id": "missing", "step_id": "capture"}, self.support[1]]
+        unknown_step = [*self.support, {"node_id": "quality", "step_id": "missing"}]
+        unbound_step = [*self.support, {"node_id": "quality", "step_id": "other-only"}]
+        absent_step = self.support[:1]
+        for support in (unknown_node, unknown_step, unbound_step, absent_step):
+            with self.subTest(support=support):
+                self.owner.error("semantic_mismatch", lambda: self.send(self.command(support=support)))
+        self.owner.error("semantic_mismatch", lambda: self.send(
+            self.command(content={**self.content, "handling_graph": None})))
+        self.assertEqual(self.reader.calls, [])
+        self.assertEqual(self.counts(), (1, 0, 0))
+
+    def test_support_requires_bounded_unique_closed_pairs(self):
+        schema = StrictValidator(command_v2_schema())
+        too_many = [{"node_id": "intake", "step_id": f"step-{index}"} for index in range(513)]
+        extra_field = [{**self.support[0], "approval": True}, self.support[1]]
+        duplicate = [*self.support, self.support[0]]
+        for support in ([], too_many, extra_field, duplicate):
+            with self.subTest(case=len(support)):
+                command = self.command(support=support)
+                self.assertFalse(schema.is_valid(command))
+                self.owner.error("invalid_command", lambda: self.send(command))
+        missing = self.command()
+        del missing["payload"]["runtime_support"]
+        self.assertFalse(schema.is_valid(missing))
+        self.owner.error("invalid_command", lambda: self.send(missing))
+        self.assertEqual(self.reader.calls, [])
+        self.assertEqual(self.counts(), (1, 0, 0))
 
     def test_origin_shape_is_closed_in_parser_and_portable_schema(self):
         close = self.command()

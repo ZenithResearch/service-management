@@ -3301,7 +3301,8 @@
                                     "required": [
                                       "request_version",
                                       "content",
-                                      "procedure_origin"
+                                      "procedure_origin",
+                                      "runtime_support"
                                     ],
                                     "properties": {
                                       "request_version": {
@@ -4752,6 +4753,30 @@
                                                 "type": "string",
                                                 "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
                                               }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "runtime_support": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 512,
+                                        "uniqueItems": true,
+                                        "items": {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": [
+                                            "node_id",
+                                            "step_id"
+                                          ],
+                                          "properties": {
+                                            "node_id": {
+                                              "type": "string",
+                                              "pattern": "^[a-z0-9][a-z0-9._-]{0,127}(?![\\s\\S])"
+                                            },
+                                            "step_id": {
+                                              "type": "string",
+                                              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\s\\S])"
                                             }
                                           }
                                         }
@@ -10382,7 +10407,8 @@
                   "required": [
                     "request_version",
                     "content",
-                    "procedure_origin"
+                    "procedure_origin",
+                    "runtime_support"
                   ],
                   "properties": {
                     "request_version": {
@@ -11833,6 +11859,30 @@
                               "type": "string",
                               "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
                             }
+                          }
+                        }
+                      }
+                    },
+                    "runtime_support": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 512,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "node_id",
+                          "step_id"
+                        ],
+                        "properties": {
+                          "node_id": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}(?![\\s\\S])"
+                          },
+                          "step_id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\s\\S])"
                           }
                         }
                       }

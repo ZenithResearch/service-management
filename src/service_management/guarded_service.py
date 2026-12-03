@@ -8,7 +8,7 @@ from . import guarded_storage as gs
 from .contracts import canonical
 from .errors import ServiceError
 from .procedure_origin import (GENERATED_PROPOSAL, ORIGIN_SCHEMA, assert_proposal_binding,
-                               is_owner_origin, verify_publication)
+                               assert_runtime_support, is_owner_origin, verify_publication)
 from .zenith_projection import ZN
 from .guarded_contracts import GuardedCommand, ref_shape, timestamp
 from .runtime_port import (RuntimeCallError, content_digest, expected_run_id, matches,
@@ -779,7 +779,7 @@ class GuardedService:
         return 'artifact-' + content_digest({'case_id': case_id, 'subject': subject,
                                              'command_id': command.request_id})[:48]
 
-    def _proposal_manifest(self, tx, context, content, origin):
+    def _proposal_manifest(self, tx, context, content, origin, support):
         from .semantic_profile import HANDLING_SCHEMA, SOURCE_SCHEMA
 
         repository = self.s.semantic_repository
@@ -794,13 +794,14 @@ class GuardedService:
             raise ServiceError('semantic_mismatch')
         body = manifest['record']['body']
         assert_proposal_binding(content, origin, body, self._binding())
+        assert_runtime_support(content['handling_graph'], support, body['compiled'], origin['manifest_input'])
         return body
 
     def _publish_generated_proposal(self, command, evidence):
         from .semantic_profile import HANDLING_SCHEMA, SOURCE_SCHEMA
 
         payload = command.payload
-        content, origin = payload['content'], payload['procedure_origin']
+        content, origin, support = payload['content'], payload['procedure_origin'], payload['runtime_support']
 
         def inspect(tx):
             actor, _, prior = self._authority(tx, command, evidence)
@@ -810,7 +811,7 @@ class GuardedService:
                 return prior, None, None, None
             context = self._context(tx, command)
             entity = self._entity(context[3], actor.subject)
-            body = self._proposal_manifest(tx, context, content, origin)
+            body = self._proposal_manifest(tx, context, content, origin, support)
             return None, actor.subject, (context[2], entity, context[4], context[5]), body
 
         prior, subject, scope, body = self.s.storage.transact(inspect)
@@ -832,7 +833,7 @@ class GuardedService:
                 raise ServiceError('policy_changed')
             if (case_ref, request_ref) != scope[2:]:
                 raise ServiceError('version_conflict')
-            if self._proposal_manifest(tx, context, content, origin) != body:
+            if self._proposal_manifest(tx, context, content, origin, support) != body:
                 raise ServiceError('semantic_mismatch')
 
             self.s._admit_replay(tx, command, actor)
@@ -844,6 +845,7 @@ class GuardedService:
                 'case_ref': case_ref, 'request_ref': request_ref, 'policy_ref': policy,
                 'subject_id': actor.subject, 'command_digest': command.digest,
                 'handling_sha256': content_digest(content), 'procedure': origin, 'publication': publication,
+                'runtime_support': support, 'runtime_support_sha256': content_digest(support),
             }
             origin_record = {'source_id': origin_id, 'kind': 'manifest', 'media_type': 'application/json',
                              'body': proof, 'source_refs': [content['runtime']['manifest_ref']]}
