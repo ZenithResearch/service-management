@@ -39,6 +39,8 @@ class RuntimeClient(Protocol):
     def resume_retire_handoff(self, envelope: dict, *, before_dispatch=None) -> dict: ...
     def effect_settlement(self, envelope: dict) -> dict: ...
     def handoff_inspect(self, envelope: dict) -> dict: ...
+    def version_graph(self, envelope: dict) -> dict: ...
+    def run_observation(self, envelope: dict) -> dict: ...
 
 
 class UnavailableRuntime:
@@ -51,7 +53,7 @@ class UnavailableRuntime:
     def _owner_recovery_unavailable(self, envelope, **kwargs):
         raise RuntimeCallError("unsupported_contract", uncertain=True)
 
-    consume_handoff = cancel_run = retire_handoff = effect_settlement = handoff_inspect = _owner_unavailable
+    consume_handoff = cancel_run = retire_handoff = effect_settlement = handoff_inspect = version_graph = run_observation = _owner_unavailable
     resume_consume_handoff = resume_cancel_run = resume_retire_handoff = _owner_recovery_unavailable
     def command(self, envelope: dict) -> dict:
         raise RuntimeCallError("storage_unavailable", retryable=True)

@@ -226,6 +226,9 @@ class SDKRuntimeAdapter:
                         or any(a["state"] == "active" for a in data["attempts"])
                         or any(e["state"] not in ("intent", "succeeded", "failed") for e in data["effects"])):
                     raise RuntimeClientError("incompatible_version")
+            elif operation in ('version.graph','run.observation'):
+                from process_runtime_client.owner import validate_observation
+                validate_observation(result,request)
             elif operation == "run.cancel":
                 data = result["result"]
                 if data["run_id"] != request["payload"]["run_id"] or data["run_version"] != request["payload"]["expected_run_version"] + 1:
@@ -277,3 +280,9 @@ class SDKRuntimeAdapter:
 
     def handoff_inspect(self, envelope):
         return self._owner_call(envelope, operation="handoff.inspect", method="inspect_handoff", query=True)
+
+    def version_graph(self, envelope):
+        return self._owner_call(envelope,operation='version.graph',method='version_graph',query=True)
+
+    def run_observation(self, envelope):
+        return self._owner_call(envelope,operation='run.observation',method='run_observation',query=True)

@@ -1,0 +1,389 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:service-management:execution-map-document:v1",
+  "type": "object",
+  "properties": {
+    "@context": {
+      "const": {
+        "@version": 1.1,
+        "id": "@id",
+        "type": "@type",
+        "zn": "https://zenith-research.ca/ontology/terms/",
+        "sm": "urn:service-management:terms:",
+        "dcterms": "http://purl.org/dc/terms/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+        "label": "rdfs:label",
+        "description": "dcterms:description",
+        "case": {
+          "@id": "dcterms:subject",
+          "@type": "@id"
+        },
+        "subject": {
+          "@id": "dcterms:subject",
+          "@type": "@id"
+        },
+        "requests": {
+          "@id": "dcterms:references",
+          "@type": "@id"
+        },
+        "sourceEvidence": {
+          "@id": "dcterms:references",
+          "@type": "@id"
+        },
+        "references": {
+          "@id": "dcterms:references",
+          "@type": "@id"
+        },
+        "source": {
+          "@id": "dcterms:source",
+          "@type": "@id"
+        },
+        "caseSnapshot": {
+          "@id": "sm:caseSnapshot",
+          "@type": "@id"
+        },
+        "requestSnapshot": {
+          "@id": "sm:requestSnapshot",
+          "@type": "@id"
+        },
+        "planSnapshot": {
+          "@id": "sm:planSnapshot",
+          "@type": "@id"
+        },
+        "policySnapshot": {
+          "@id": "sm:policySnapshot",
+          "@type": "@id"
+        },
+        "manifestSnapshot": {
+          "@id": "sm:manifestSnapshot",
+          "@type": "@id"
+        },
+        "wasRevisionOf": {
+          "@id": "prov:wasRevisionOf",
+          "@type": "@id"
+        },
+        "wasDerivedFrom": {
+          "@id": "prov:wasDerivedFrom",
+          "@type": "@id"
+        },
+        "chronologicalPredecessor": {
+          "@id": "sm:chronologicalPredecessor",
+          "@type": "@id"
+        },
+        "createdBy": {
+          "@id": "prov:wasAttributedTo",
+          "@type": "@id"
+        },
+        "recordSchema": {
+          "@id": "sm:recordSchema",
+          "@type": "@id"
+        },
+        "profile": {
+          "@id": "sm:profile",
+          "@type": "@id"
+        },
+        "currentApprovedPlan": {
+          "@id": "sm:currentApprovedPlan",
+          "@type": "@id"
+        },
+        "nativeApproval": {
+          "@id": "sm:nativeApproval",
+          "@type": "@id"
+        },
+        "carryForwardOutputs": {
+          "@id": "sm:carryForwardOutputs",
+          "@type": "@id"
+        },
+        "supersededBy": {
+          "@id": "zn:supersededBy",
+          "@type": "@id"
+        },
+        "binding": {
+          "@id": "sm:binding",
+          "@type": "@json"
+        },
+        "record": {
+          "@id": "sm:record",
+          "@type": "@json"
+        },
+        "projection": {
+          "@id": "sm:projection",
+          "@type": "@json"
+        },
+        "revisionMetadata": {
+          "@id": "sm:revisionMetadata",
+          "@type": "@json"
+        },
+        "content": {
+          "@id": "sm:content",
+          "@type": "@json"
+        },
+        "snapshot": {
+          "@id": "sm:snapshot",
+          "@type": "@json"
+        },
+        "legacyPlan": {
+          "@id": "sm:legacyPlan",
+          "@type": "@json"
+        },
+        "assertion": {
+          "@id": "sm:assertion"
+        }
+      }
+    },
+    "id": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "type": {
+      "enum": [
+        "https://zenith-research.ca/ontology/terms/Request",
+        "https://zenith-research.ca/ontology/terms/Case",
+        "https://zenith-research.ca/ontology/terms/CasePlan",
+        "https://zenith-research.ca/ontology/terms/Artifact"
+      ]
+    },
+    "profile": {
+      "const": "urn:service-management:execution-map-profile:v1"
+    },
+    "binding": {
+      "type": "object",
+      "properties": {
+        "store_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "dataset_epoch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "canonical_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "canonical_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "basis": {
+          "enum": [
+            "native-command",
+            "legacy-adoption"
+          ]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validation_context": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "store_id",
+        "dataset_epoch",
+        "canonical_id",
+        "canonical_version",
+        "basis",
+        "observed_at"
+      ],
+      "additionalProperties": false
+    },
+    "recordSchema": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "record": {
+      "type": "object"
+    },
+    "projection": {
+      "type": "object"
+    },
+    "case": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "subject": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "caseSnapshot": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "requestSnapshot": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "planSnapshot": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "policySnapshot": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "manifestSnapshot": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "wasRevisionOf": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "wasDerivedFrom": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "chronologicalPredecessor": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "createdBy": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "currentApprovedPlan": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "nativeApproval": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "requests": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "iri",
+        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+      },
+      "minItems": 0,
+      "maxItems": 256
+    },
+    "sourceEvidence": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "iri",
+        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+      },
+      "minItems": 0,
+      "maxItems": 256
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "iri",
+        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+      },
+      "minItems": 0,
+      "maxItems": 256
+    },
+    "source": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "iri",
+        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+      },
+      "minItems": 0,
+      "maxItems": 256
+    },
+    "carryForwardOutputs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "iri",
+        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+      },
+      "minItems": 0,
+      "maxItems": 256
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 65536
+    },
+    "revisionMetadata": {
+      "type": "object"
+    },
+    "content": {
+      "type": "object"
+    },
+    "snapshot": {
+      "type": "object"
+    },
+    "legacyPlan": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "const": "native-only"
+        },
+        "record": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "state",
+        "record"
+      ],
+      "additionalProperties": false
+    },
+    "assertion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "iri",
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+        },
+        "supersededBy": {
+          "type": "string",
+          "format": "iri",
+          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+        }
+      },
+      "required": [
+        "id",
+        "supersededBy"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "@context",
+    "id",
+    "type",
+    "profile",
+    "binding",
+    "recordSchema",
+    "record",
+    "projection"
+  ],
+  "additionalProperties": false
+}

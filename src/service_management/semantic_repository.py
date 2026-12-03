@@ -87,7 +87,25 @@ class SemanticRepository:
         self.profile = SemanticProfile()
         self.entity_iris = dict(entity_iris or {})
         self._root_identity = None
+        self._readers = {}
         if self.root.exists(): self._root_identity = self._directory_identity()
+
+    def _repository_for(self, value):
+        identity = value.profile_id if isinstance(value, ObjectRef) else value.get('profile_id') if isinstance(value, dict) else None
+        if identity == self.profile.profile_id: return self
+        if identity in self._readers: return self._readers[identity]
+        from .execution_map_profile import EXECUTION_PROFILE_ID, ExecutionMapRepository
+        if identity == PROFILE_ID: reader = SemanticRepository(self.root, self.metadata, entity_iris=self.entity_iris)
+        elif identity == EXECUTION_PROFILE_ID: reader = ExecutionMapRepository(self.root, self.metadata, entity_iris=self.entity_iris)
+        else: fail('unsupported_semantic_profile')
+        # All supported closures share the original root admission, never a new
+        # path/inode observation taken during an asynchronous read.
+        reader._root_identity=self._root_identity
+        self._readers[self.profile.profile_id]=self;self._readers[identity]=reader;reader._readers=self._readers
+        return reader
+
+    def verify_ref(self, value):
+        return self._repository_for(value).profile.verify_pins(value)
 
     def initialize_root(self):
         """Explicit migration/startup action. Reads never create an object directory."""
@@ -168,12 +186,12 @@ class SemanticRepository:
 
     def _current(self, connection, object_type, local_id):
         row = connection.execute("SELECT o.ref_json FROM semantic_current c JOIN semantic_objects o ON o.object_id=c.object_id AND o.object_revision=c.object_revision WHERE c.object_type=? AND c.canonical_id=?", (object_type, local_id)).fetchone()
-        return self.profile.verify_pins(json.loads(row[0])) if row else None
+        return self.verify_ref(json.loads(row[0])) if row else None
 
     def _by_iri(self, connection, iri, expected_type=None):
         row = connection.execute("SELECT ref_json FROM semantic_objects WHERE object_id=? ORDER BY object_revision DESC LIMIT 1", (iri,)).fetchone()
         if row is None: fail("missing_authoritative_revision")
-        ref = self.profile.verify_pins(json.loads(row[0]))
+        ref = self.verify_ref(json.loads(row[0]))
         if expected_type is not None and not self.profile.is_a(ref.object_type, expected_type): fail("invalid_semantic_type")
         return ref
 
@@ -197,7 +215,7 @@ class SemanticRepository:
 
     def _make_document(self, connection, object_type, iri, record, schema_id, binding):
         self.profile.validate(record, schema_id)
-        doc = {"@context": bounded_copy(self.profile.context), "id": iri, "type": object_type, "profile": PROFILE_ID,
+        doc = {"@context": bounded_copy(self.profile.context), "id": iri, "type": object_type, "profile": self.profile.profile_id,
                "binding": binding, "recordSchema": schema_id, "record": record, "projection": {}}
         if object_type in {ZN + "Request", ZN + "Case"} and (record["id"] != binding["canonical_id"] or record["version"] != binding["canonical_version"] or type(record["version"]) is not int): fail("semantic_projection_mismatch")
         if object_type == ZN + "Request":
@@ -210,7 +228,7 @@ class SemanticRepository:
             if schema_id != CASE_SCHEMA: fail("invalid_semantic_type")
             if record["state"] == "planned" and not record["plan_scope"] or record["state"] == "closed" and not record["closure_resolution"]: fail("semantic_projection_mismatch")
             first = connection.execute("SELECT ref_json FROM semantic_objects WHERE object_type=? AND canonical_id=? ORDER BY object_revision LIMIT 1", (ZN + "Request", record["service_request_id"])).fetchone()
-            request_ref = self.profile.verify_pins(json.loads(first[0])) if first else None
+            request_ref = self.verify_ref(json.loads(first[0])) if first else None
             if request_ref is None: fail("missing_authoritative_revision")
             self.read_ref(connection, request_ref, expected_type=ZN + "Request")
             request_iri = request_ref.object_id
@@ -232,7 +250,7 @@ class SemanticRepository:
                     doc["legacyPlan"] = {"state": "native-only", "record": native}
         elif object_type == ZN + "CasePlan":
             if schema_id != PLAN_SCHEMA or record["id"] != iri or record["type"] != "zn:CasePlan" or record["revision"]["revisionNumber"] != binding["canonical_version"]: fail("invalid_semantic_type")
-            source_case = self.profile.verify_pins(record["content"]["value"]["case_ref"])
+            source_case = self.verify_ref(record["content"]["value"]["case_ref"])
             if source_case.object_id != record["case"] or source_case.object_type != ZN + "Case": fail("invalid_semantic_type")
             if record["content"]["schema"] != HANDLING_SCHEMA: fail("unsupported_semantic_schema")
             validate_handling_content(record["content"]["value"], lambda r, **kw: self.read_ref(connection, r, **kw), self.profile)
@@ -365,8 +383,8 @@ class SemanticRepository:
         sha = self._publish_bytes(data)
         ref = ObjectRef("service.object-ref.v1", self.metadata.store_id, self.metadata.dataset_epoch, iri,
                         prior.object_revision + 1 if prior else 1, sha, len(data), object_type, local_id, canonical_version,
-                        schema_id, self.profile.schema_hashes[schema_id], CONTEXT_ID, self.profile.context_hash,
-                        self.profile.definition_digest, PROFILE_ID, self.profile.profile_hash)
+                        schema_id, self.profile.schema_hashes[schema_id], self.profile.context_id, self.profile.context_hash,
+                        self.profile.definition_digest, self.profile.profile_id, self.profile.profile_hash)
         # Both file durability and content validation precede any application ref row.
         if self._read_bytes(ref.sha256) != data: fail("semantic_file_mismatch")
         connection.execute("INSERT INTO semantic_objects VALUES(?,?,?,?,?,?)", (iri, ref.object_revision, object_type, local_id, canonical_version, canonical(ref.as_dict())))
@@ -388,12 +406,14 @@ class SemanticRepository:
         return self._publish(connection, ZN + "Artifact", artifact_id, 1, content_schema, content, observed_at, immutable=True)
 
     def read_ref(self, connection, value, *, expected_type=None):
+        reader = self._repository_for(value)
+        if reader is not self: return reader.read_ref(connection, value, expected_type=expected_type)
         connection = connection_of(connection)
         session = _READ_SESSION.get()
         token = _READ_SESSION.set({"values": {}, "pending": set(), "definitions": set()}) if session is None else None
         session = _READ_SESSION.get()
         try:
-            ref = self.profile.verify_pins(value)
+            ref = self.verify_ref(value)
             if expected_type is not None and not self.profile.is_a(ref.object_type, _class(expected_type)): fail("invalid_semantic_type")
             key = (id(connection), ref)
             if key in session["pending"]: fail("semantic_reference_cycle")
@@ -407,7 +427,7 @@ class SemanticRepository:
 
     def _read_ref_uncached(self, connection, value, *, expected_type=None):
         connection = self._scope_connection(connection)
-        ref = self.profile.verify_pins(value)
+        ref = self.verify_ref(value)
         self._validate_definition_set(connection)
         if ref.store_id != self.metadata.store_id or ref.dataset_epoch not in {o["dataset_epoch"] for o in self._owner_observations(connection)}: fail("semantic_store_mismatch")
         if expected_type is not None and not self.profile.is_a(ref.object_type, _class(expected_type)): fail("invalid_semantic_type")
@@ -730,7 +750,7 @@ class SemanticRepository:
             data = self.profile.documents[pin["id"]]
             sha = self._publish_bytes(data, ".definition.json")
             if sha != pin["sha256"]: fail("unsupported_semantic_profile")
-            media = "application/json" if pin["id"] == PROFILE_ID else "application/schema+json" if pin["id"] in self.profile.schemas else "application/ld+json"
+            media = "application/json" if pin["id"] in {PROFILE_ID, self.profile.profile_id} else "application/schema+json" if pin["id"] in self.profile.schemas else "application/ld+json"
             connection.execute("INSERT OR IGNORE INTO semantic_definitions VALUES(?,?,?,?,?)", (pin["id"], sha, len(data), media, sha + ".definition.json"))
         connection.execute("INSERT INTO semantic_definition_sets VALUES(?,?)", (self.profile.definition_digest, manifest))
         self._validate_definition_set(connection)
@@ -744,13 +764,15 @@ class SemanticRepository:
         for pin in self.profile.definition_pins:
             row = connection.execute("SELECT byte_length,media_type,file_name FROM semantic_definitions WHERE definition_id=? AND sha256=?", (pin["id"], pin["sha256"])).fetchone()
             expected = self.profile.documents[pin["id"]]
-            media = "application/json" if pin["id"] == PROFILE_ID else "application/schema+json" if pin["id"] in self.profile.schemas else "application/ld+json"
+            media = "application/json" if pin["id"] in {PROFILE_ID, self.profile.profile_id} else "application/schema+json" if pin["id"] in self.profile.schemas else "application/ld+json"
             if row != (len(expected), media, pin["sha256"] + ".definition.json") or self._read_bytes(pin["sha256"], ".definition.json") != expected:
                 fail("unsupported_semantic_profile")
         if session is not None: session["definitions"].add(key)
 
     def definition_references(self, connection, ref):
         """Return exact definition-file pointers only after normal ref validation."""
+        reader = self._repository_for(ref)
+        if reader is not self: return reader.definition_references(connection, ref)
         self.read_ref(connection, ref)
         return [{**pin, "byte_length": len(self.profile.documents[pin["id"]]),
                  "file_name": pin["sha256"] + ".definition.json"} for pin in self.profile.definition_pins]

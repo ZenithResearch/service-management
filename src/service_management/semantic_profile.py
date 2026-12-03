@@ -117,6 +117,8 @@ class ObjectRef:
 
 
 class SemanticProfile:
+    profile_id = PROFILE_ID
+    context_id = CONTEXT_ID
     """The complete resolver is packaged and hash pinned. No retrieval fallback."""
     def __init__(self):
         root = files("service_management").joinpath("ontology")
@@ -199,7 +201,7 @@ class SemanticProfile:
 
     def verify_pins(self, value):
         ref = self.parse_ref(value)
-        if (ref.profile_id != PROFILE_ID or ref.profile_sha256 != self.profile_hash or ref.context_id != CONTEXT_ID
+        if (ref.profile_id != self.profile_id or ref.profile_sha256 != self.profile_hash or ref.context_id != self.context_id
                 or ref.context_sha256 != self.context_hash or ref.definition_set_digest != self.definition_digest
                 or ref.schema_id not in self.schema_hashes or ref.schema_sha256 != self.schema_hashes[ref.schema_id]):
             fail("unsupported_semantic_profile")

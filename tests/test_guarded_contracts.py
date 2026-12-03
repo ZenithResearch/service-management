@@ -97,3 +97,16 @@ class GuardedContractTests(unittest.TestCase):
         for key in ('plan_ref','proposal_ref','policy_ref','decision_ref'):
             self.assertNotEqual(result['data']['release'][key]['dataset_epoch'],restored_epoch)
         self.assertEqual(ReadClient(lambda *args:result).query(query),result)
+
+    def test_map_publication_result_binds_reviewed_id_schema_and_exact_profile(self):
+        from service_management.guarded_client import validate_result
+        from service_management.semantic_profile import POLICY_SCHEMA,SemanticProfile
+        value=json.loads((ROOT/'contracts/examples/execution-map.v1.json').read_text())
+        validate_result(value['command'],value['result'])
+        mutations=[lambda r:r.update(canonical_id='unrelated-map'),lambda r:r.update(schema_id=POLICY_SCHEMA,schema_sha256=SemanticProfile().schema_hashes[POLICY_SCHEMA]),lambda r:r.update(profile_sha256='0'*64),lambda r:r.update(object_revision=2),lambda r:r.update(canonical_version=2)]
+        for mutate in mutations:
+            bad=deepcopy(value['result']);mutate(bad['artifact_ref'])
+            with self.assertRaises(ValueError):validate_result(value['command'],bad)
+        historical=deepcopy(value['result']);historical['artifact_ref']['dataset_epoch']='99999999-9999-4999-8999-999999999999'
+        validate_result(value['command'],historical)
+        wrong=deepcopy(value['command']);wrong['payload']['content']['unexpected']='unsupported';self.invalid(wrong)

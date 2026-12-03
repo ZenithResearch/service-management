@@ -30,10 +30,24 @@ def _handling():
     from .semantic_profile import HANDLING_SCHEMA
     return _profile_schema(HANDLING_SCHEMA)
 
+def _execution_document_schema():
+    from .execution_map_profile import ExecutionMapProfile,EXECUTION_DOCUMENT_SCHEMA
+    return deepcopy(ExecutionMapProfile().schemas[EXECUTION_DOCUMENT_SCHEMA])
+
+def _execution_map_content_schema():
+    from .execution_map_profile import ExecutionMapProfile,MAP_SCHEMA
+    value=deepcopy(ExecutionMapProfile().schemas[MAP_SCHEMA]);value.pop('$id',None)
+    value['properties'].pop('runtime_graph_ref');value['required'].remove('runtime_graph_ref')
+    # Inline the producer-owned reference schema for portable consumer validation.
+    for key in ('case_ref','plan_ref','content_ref','manifest_ref'):value['properties'][key]=object_ref_schema()
+    value['properties']['source_refs']['items']=object_ref_schema()
+    return value
+
 def command_v2_schema():
     ref=object_ref_schema();common={'decision_id':ID,'request_version':POS,'policy_ref':ref,'review_refs':arr(ref),'reason':TEXT,'valid_until':TIME}
     carry=_closed({'run_id':RID,'step_id':RID,'attempt_id':RID,'fence':POS,'output_id':RID,'receipt_id':RID,'output_name':RID,'target_input':RID,'expected_output_digest':HASH,'output_type':{'type':'object'}})
     payloads={
+      'case.execution-map.publish':_closed({'request_version':POS,'content':_execution_map_content_schema()}),
       'case.source.publish':_closed({'request_version':POS,'kind':{'enum':['original','sop','knowledge-base']},'body':{}}),
       'case.plan.proposal.publish':_closed({'request_version':POS,'content':_handling()}),
       'case.plan.manifest.prepare':_closed({'request_version':POS,'runtime_store':STORE,'pin':PIN}),
@@ -118,7 +132,9 @@ def _guarded_read_schemas_cached():
     cases=legacy_result_schema()['properties']['case']['anyOf'][0]
     schemas={
       'case.handling.inspect':(_closed({}),_closed({**common,'case':cases,'source_request':source,'case_ref':ref,'source_request_ref':ref,'lane':{'enum':['legacy_v1','guarded_v2']},'policy_ref':nullable(ref),'policy':nullable(_closed(policy)),'selected_plan_ref':nullable(ref),'legacy_plan':{'type':'boolean'},'selected_release_id':nullable(ID),'active_replacement_intent_id':nullable(ID),'latest_replacement_intent_id':nullable(ID)})),
-      'case.object.read':(_closed({'ref':ref}),_closed({**common,'object_ref':ref,'document':_profile_schema(DOCUMENT_SCHEMA)})),
+      'case.execution-map.list':(_closed({'plan_ref':ref,'limit':{'type':'integer','minimum':1,'maximum':100},'cursor':nullable({'type':'string','maxLength':8192})}),_closed({**common,'plan_ref':ref,'map_refs':arr(ref,100),'next_cursor':nullable({'type':'string','maxLength':8192}),'visibility_revision':HASH,'coverage':{'const':'case_plan'},'complete':{'type':'boolean'}})),
+      'case.execution-map.inspect':(_closed({'map_ref':ref}),_closed({**common,'map_ref':ref,'document':_execution_document_schema(),'unmapped_node_ids':arr(ID,500)})),
+      'case.object.read':(_closed({'ref':ref}),_closed({**common,'object_ref':ref,'document':{'oneOf':[_profile_schema(DOCUMENT_SCHEMA),_execution_document_schema()]}})),
       'case.plan.inspect':(_closed({'plan_id':ID}),_closed({**common,'native_revision':revision_schema(),'plan_ref':nullable(ref),'legacy_projection_only':{'type':'boolean'}})),
       'case.release.inspect':(_closed({'release_id':ID}),_closed({**common,'release':release_schema(),'delivery':public_handoff_schema(),'retirement_verified':{'type':'boolean'}})),
       'case.replacement.inspect':(_closed({'intent_id':ID}),_closed({**common,'intent':intent_schema(),'pending_advance':nullable(_closed({'native_subject':ID,'command':command_v2_schema()})),

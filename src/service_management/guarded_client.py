@@ -51,7 +51,12 @@ def validate_result(action,result):
     if op.startswith('case.plan.replacement.') and intent is None:raise ValueError('missing guarded replacement receipt')
     if op=='case.close' and (case['state']!='closed' or case['closure_resolution']!=p['resolution'] or result['decision_ref'] is None):raise ValueError('guarded closure mismatch')
     if op=='case.review.record' and (result['review_ref'] is None or result['review_ref']['canonical_id']!=p['review_id'] or release is not None):raise ValueError('guarded review mismatch')
-    if op in ('case.source.publish','case.plan.proposal.publish','case.plan.manifest.prepare') and (result['artifact_ref'] is None or release is not None):raise ValueError('guarded publication mismatch')
+    if op in ('case.source.publish','case.plan.proposal.publish','case.plan.manifest.prepare','case.execution-map.publish') and (result['artifact_ref'] is None or release is not None):raise ValueError('guarded publication mismatch')
+    if op=='case.execution-map.publish':
+        from .execution_map_profile import ExecutionMapProfile
+        value=result['artifact_ref']
+        ExecutionMapProfile().verify_pins(value)
+        if value['canonical_id']!=p['content']['map_id']:raise ValueError('execution map publication identity mismatch')
     if op=='case.release.reconcile' and (result['admission_observation'] is None or result['admission_observation']['data']['event_id']!=p['event_id']):raise ValueError('guarded admission observation mismatch')
     return result
 
@@ -85,14 +90,30 @@ def validate_guarded_read(action,result):
         target(data['policy_ref'],'Artifact');target(data['selected_plan_ref'],'CasePlan',case['current_plan_revision_id'])
         if data['lane']=='guarded_v2' and (data['policy'] is None or data['policy_ref'] is None):raise ValueError('missing guarded policy')
         if data['lane']=='legacy_v1' and (data['policy'] is not None or data['policy_ref'] is not None):raise ValueError('invented legacy policy')
-    elif op=='case.object.read':
-        value,doc=data['object_ref'],data['document'];target(value)
-        if value!=action.payload['ref'] or content_digest(doc)!=value['sha256'] or len(canonical(doc).encode())!=value['byte_length']:raise ValueError('guarded document bytes mismatch')
+    elif op=='case.execution-map.list':
+        target(data['plan_ref'],'CasePlan')
+        if data['plan_ref']!=action.payload['plan_ref'] or len(data['map_refs'])>action.payload['limit'] or data['complete']!=(data['next_cursor'] is None):raise ValueError('execution map list association')
+        from .execution_map_profile import ExecutionMapProfile,MAP_SCHEMA
+        if len({r['canonical_id'] for r in data['map_refs']})!=len(data['map_refs']):raise ValueError('duplicate execution map')
+        for value in data['map_refs']:
+            target(value,'Artifact');ExecutionMapProfile().verify_pins(value)
+            if value['schema_id']!=MAP_SCHEMA:raise ValueError('execution map list role')
+    elif op in ('case.object.read','case.execution-map.inspect'):
+        value,doc=data['map_ref' if op=='case.execution-map.inspect' else 'object_ref'],data['document'];target(value)
+        if value!=action.payload['map_ref' if op=='case.execution-map.inspect' else 'ref'] or content_digest(doc)!=value['sha256'] or len(canonical(doc).encode())!=value['byte_length']:raise ValueError('guarded document bytes mismatch')
         if (doc['id']!=value['object_id'] or doc['type']!=value['object_type'] or doc['recordSchema']!=value['schema_id']
                 or doc['profile']!=value['profile_id'] or doc['binding']['store_id']!=value['store_id'] or doc['binding']['dataset_epoch']!=value['dataset_epoch']
                 or doc['binding']['canonical_id']!=value['canonical_id'] or doc['binding']['canonical_version']!=value['canonical_version']):raise ValueError('guarded document binding mismatch')
         from .semantic_profile import SemanticProfile
-        SemanticProfile().verify_pins(value)
+        from .execution_map_profile import EXECUTION_PROFILE_ID,ExecutionMapProfile,MAP_SCHEMA
+        (ExecutionMapProfile() if value['profile_id']==EXECUTION_PROFILE_ID else SemanticProfile()).verify_pins(value)
+        if value['schema_id']==MAP_SCHEMA:
+            record=doc['record'];ExecutionMapProfile().validate(record,MAP_SCHEMA)
+            if len({item['node_id'] for item in record['nodes']})!=len(record['nodes']):raise ValueError('duplicate execution map node')
+            if value['object_type']!=ZN+'Artifact' or doc['recordSchema']!=MAP_SCHEMA or record['case_ref']['canonical_id']!=action.resource.id or record['map_id']!=value['canonical_id']:raise ValueError('execution map association')
+            target(record['case_ref'],'Case',action.resource.id);target(record['plan_ref'],'CasePlan');target(record['content_ref'],'Artifact');target(record['manifest_ref'],'Artifact');target(record['runtime_graph_ref'],'Artifact')
+            for item in record['source_refs']:target(item,'Artifact')
+            if op=='case.execution-map.inspect' and (data['unmapped_node_ids']!=sorted(set(data['unmapped_node_ids'])) or set(data['unmapped_node_ids']) & {n['node_id'] for n in record['nodes']}):raise ValueError('execution map unmapped nodes')
     elif op=='case.plan.inspect':
         native=data['native_revision']
         if native['id']!=action.payload['plan_id'] or native['case_id']!=action.resource.id or data['legacy_projection_only']!=(data['plan_ref'] is None):raise ValueError('guarded plan observation mismatch')

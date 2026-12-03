@@ -5,10 +5,10 @@ from .delivery import public_handoff
 from .guarded_service import GuardedService
 from .semantic_profile import ZN
 
-OPERATIONS=frozenset({'case.handling.inspect','case.object.read','case.plan.inspect','case.release.inspect','case.replacement.inspect'})
+OPERATIONS=frozenset({'case.execution-map.list','case.execution-map.inspect','case.handling.inspect','case.object.read','case.plan.inspect','case.release.inspect','case.replacement.inspect'})
 
 
-def execute(service,tx,query,metadata,now):
+def execute(service,tx,query,metadata,now,*,verified=None,cursor_key=None):
     repository=service.semantic_repository
     if repository is None:raise ServiceError('unsupported_capability')
     c=tx._connection;case=tx.get_case(query.resource.id)
@@ -41,6 +41,19 @@ def execute(service,tx,query,metadata,now):
         return {'case_id':case.id,'owner_observation':binding,'case':case.as_dict(),'source_request':{'id':request.id,'version':request.version,'case_id':request.case_id},'case_ref':case_ref,'source_request_ref':request_ref,'lane':'guarded_v2' if guarded else 'legacy_v1',
             'policy_ref':policy,'policy':summary,'selected_plan_ref':selected,'legacy_plan':legacy,'selected_release_id':selected_release,
             'active_replacement_intent_id':active,'latest_replacement_intent_id':latest}
+    if op=='case.execution-map.list':
+        from .execution_maps import list_maps
+        return list_maps(repository,c,query,metadata,now,verified,cursor_key)
+    if op=='case.execution-map.inspect':
+        value=p['map_ref']
+        row=c.execute('SELECT case_id FROM owner_case_artifacts WHERE object_id=? AND object_revision=?',(value['object_id'],value['object_revision'])).fetchone()
+        if row is None or row[0]!=case.id:raise ServiceError('not_found')
+        from .execution_maps import validate_map
+        from .execution_map_profile import MAP_SCHEMA
+        document=repository.read_ref(c,value,expected_type='Artifact')
+        if document['recordSchema']!=MAP_SCHEMA:raise ServiceError('not_found')
+        unmapped=validate_map(repository._repository_for(value),c,document['record'],case_id=case.id)
+        return {'case_id':case.id,'owner_observation':binding,'map_ref':value,'document':document,'unmapped_node_ids':unmapped}
     if op=='case.object.read':
         value=p['ref'];kind=value['object_type']
         # A Case permission does not grant source Request history/details or the

@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+
+- Add explicitly reviewed, immutable Case execution maps and scoped paged discovery with an additive semantic profile — connect declared handling nodes to exact compiled Runtime steps without rewriting historical references, implying review acceptance or dispatching work.
 - Add explicitly reviewed semantic setup, receiver-owned guarded policy lanes and closed v2 decision commands — preserve historical bytes while preventing legacy writes from bypassing current Case policy.
 - Add atomic initial release and durable conditional replacement with exact cancellation, retirement and all-Attempt/effect settlement — queue approved work once and prevent new execution from overlapping unresolved old work.
 - Add exact reviewed Entity evidence, manual unplanned closure and bounded optional replacement continuation — support human and agent adapters without inventing a workflow or a second Start decision.

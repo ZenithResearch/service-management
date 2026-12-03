@@ -15,6 +15,7 @@ REF_FIELDS = frozenset(('schema','store_id','dataset_epoch','object_id','object_
 BASE_FIELDS = frozenset(('schema','request_id','operation','expected_store','resource','expected_version','payload'))
 COMMON = frozenset(('decision_id','request_version','policy_ref','review_refs','reason','valid_until'))
 PAYLOADS = {
+    'case.execution-map.publish': frozenset(('request_version','content')),
     'case.source.publish': frozenset(('request_version','kind','body')),
     'case.plan.proposal.publish': frozenset(('request_version','content')),
     'case.plan.manifest.prepare': frozenset(('request_version','runtime_store','pin')),
@@ -131,6 +132,10 @@ class GuardedCommand:
         if 'valid_until' in p:timestamp(p['valid_until'])
         if value['operation']=='case.source.publish':
             if p['kind'] not in ('original','sop','knowledge-base'):invalid()
+        elif value['operation']=='case.execution-map.publish':
+            from .execution_maps import validate_content
+            try:validate_content(p['content'])
+            except ValueError:invalid()
         elif value['operation']=='case.plan.proposal.publish':
             if not isinstance(p['content'],dict):invalid()
         elif value['operation']=='case.plan.manifest.prepare':

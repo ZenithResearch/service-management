@@ -191,6 +191,7 @@ class GuardedService:
     def execute(self,raw,evidence=None):
         command=GuardedCommand.parse(raw)
         try:
+            if command.operation=='case.execution-map.publish':return self._publish_execution_map(command,evidence)
             if command.operation in {'case.source.publish','case.plan.proposal.publish','case.plan.manifest.prepare','case.release.reconcile'}:
                 return self._publish_or_reconcile(command,evidence)
             if command.operation.startswith('case.plan.replacement.'):
@@ -806,6 +807,50 @@ class GuardedService:
             artifact=ref(repository.publish_artifact(tx._connection,content,artifact_id=artifact_id,content_schema=schema,observed_at=iso(now)))
             gs.artifact_scope(tx._connection,artifact,case.id)
             return self._result(tx,command,actor,now,context,case,entity=entity,artifact_ref=artifact)
+        return self.s.storage.transact(commit)
+
+    def _publish_execution_map(self,command,evidence):
+        from .execution_maps import validate_content,validate_map
+        from .execution_map_profile import EXECUTION_PROFILE_ID
+        from .semantic_profile import SOURCE_SCHEMA
+        content=validate_content(command.payload['content'])
+        def inspect(tx):
+            actor,now,prior=self._authority(tx,command,evidence)
+            if prior is not None:return prior,None
+            context=self._context(tx,command,allow_closed=True);self._entity(context[3],actor.subject)
+            if not gs.exists(tx._connection,'owner_execution_maps'):raise ServiceError('unsupported_capability')
+            native=tx.get_revision(content['plan_ref']['canonical_id'])
+            if native is None or native['case_id']!=context[0].id or self.s.semantic_repository.validate_plan_projection(tx._connection,native)!=content['plan_ref']:raise ServiceError('not_found')
+            for value in [content['case_ref'],content['content_ref'],content['manifest_ref'],*content['source_refs']]:self._access(tx,context,value)
+            return None,actor.subject
+        prior,subject=self.s.storage.transact(inspect)
+        if prior is not None:return prior
+        binding=self._binding()
+        if any(content['runtime_store'][k]!=binding[k] for k in ('store_id','dataset_epoch')):raise ServiceError('runtime_contract')
+        query={'schema':'owner.runtime-query.v1','request_id':'map-'+command.digest[:48],'operation':'version.graph',
+               'expected_store':{key:binding[key] for key in ('store_id','dataset_epoch')},'payload':{'pin':content['pin']}}
+        try:observation=self.s.runtime.version_graph(query)
+        except (RuntimeCallError,AttributeError):raise ServiceError('runtime_unavailable') from None
+        def commit(tx):
+            actor,now,prior=self._authority(tx,command,evidence)
+            if prior is not None:return prior
+            if actor.subject!=subject:raise ServiceError('forbidden')
+            context=self._context(tx,command,allow_closed=True);entity=self._entity(context[3],actor.subject)
+            if self._binding()!=binding or observation.get('request_id')!=query['request_id'] or observation.get('operation')!='version.graph' or observation['data']['store']!=binding:raise ServiceError('runtime_contract')
+            native=tx.get_revision(content['plan_ref']['canonical_id'])
+            if native is None or native['case_id']!=context[0].id or self.s.semantic_repository.validate_plan_projection(tx._connection,native)!=content['plan_ref']:raise ServiceError('not_found')
+            for value in [content['case_ref'],content['content_ref'],content['manifest_ref'],*content['source_refs']]:self._access(tx,context,value)
+            self.s._admit_replay(tx,command,actor)
+            evidence_id='map-graph-'+command.digest[:48]
+            source={'source_id':evidence_id,'kind':'manifest','media_type':'application/json','body':{'schema':'service.runtime-graph-observation.v1','observation':observation},'source_refs':[content['manifest_ref']]}
+            graph_ref=self.s.semantic_repository.publish_artifact(tx._connection,source,artifact_id=evidence_id,content_schema=SOURCE_SCHEMA,observed_at=iso(now))
+            gs.artifact_scope(tx._connection,graph_ref,context[0].id)
+            repo=self.s.semantic_repository._repository_for({'profile_id':EXECUTION_PROFILE_ID})
+            value={**content,'runtime_graph_ref':graph_ref};validate_map(repo,tx._connection,value,case_id=context[0].id)
+            artifact=repo.publish_map(tx._connection,value,observed_at=iso(now));gs.artifact_scope(tx._connection,artifact,context[0].id)
+            from .execution_maps import register_map
+            register_map(tx._connection,context[0].id,value,artifact)
+            return self._result(tx,command,actor,now,context,context[0],entity=entity,artifact_ref=artifact)
         return self.s.storage.transact(commit)
 
     def _reconcile_legacy(self,command,evidence):

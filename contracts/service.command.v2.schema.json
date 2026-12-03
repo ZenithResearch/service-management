@@ -23,6 +23,718 @@
           "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
         },
         "operation": {
+          "const": "case.execution-map.publish"
+        },
+        "expected_store": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "store_id",
+            "dataset_epoch"
+          ],
+          "properties": {
+            "store_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "dataset_epoch": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "resource": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id"
+          ],
+          "properties": {
+            "kind": {
+              "const": "Case"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+            }
+          }
+        },
+        "expected_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "request_version",
+            "content"
+          ],
+          "properties": {
+            "request_version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "content": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "additionalProperties": false,
+              "properties": {
+                "case_ref": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "sha256",
+                    "schema_sha256",
+                    "context_sha256",
+                    "definition_set_digest",
+                    "profile_sha256",
+                    "object_id",
+                    "schema_id",
+                    "context_id",
+                    "profile_id",
+                    "schema",
+                    "store_id",
+                    "dataset_epoch",
+                    "object_revision",
+                    "canonical_version",
+                    "byte_length",
+                    "canonical_id",
+                    "object_type"
+                  ],
+                  "properties": {
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "schema_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "context_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "definition_set_digest": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "profile_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "object_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "schema_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "context_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "profile_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "schema": {
+                      "const": "service.object-ref.v1"
+                    },
+                    "store_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "dataset_epoch": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "object_revision": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "canonical_version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "byte_length": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "canonical_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                    },
+                    "object_type": {
+                      "enum": [
+                        "https://zenith-research.ca/ontology/terms/Request",
+                        "https://zenith-research.ca/ontology/terms/Case",
+                        "https://zenith-research.ca/ontology/terms/CasePlan",
+                        "https://zenith-research.ca/ontology/terms/Artifact"
+                      ]
+                    }
+                  }
+                },
+                "completion_semantics": {
+                  "const": "runtime-support-only"
+                },
+                "content_ref": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "sha256",
+                    "schema_sha256",
+                    "context_sha256",
+                    "definition_set_digest",
+                    "profile_sha256",
+                    "object_id",
+                    "schema_id",
+                    "context_id",
+                    "profile_id",
+                    "schema",
+                    "store_id",
+                    "dataset_epoch",
+                    "object_revision",
+                    "canonical_version",
+                    "byte_length",
+                    "canonical_id",
+                    "object_type"
+                  ],
+                  "properties": {
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "schema_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "context_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "definition_set_digest": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "profile_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "object_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "schema_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "context_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "profile_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "schema": {
+                      "const": "service.object-ref.v1"
+                    },
+                    "store_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "dataset_epoch": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "object_revision": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "canonical_version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "byte_length": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "canonical_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                    },
+                    "object_type": {
+                      "enum": [
+                        "https://zenith-research.ca/ontology/terms/Request",
+                        "https://zenith-research.ca/ontology/terms/Case",
+                        "https://zenith-research.ca/ontology/terms/CasePlan",
+                        "https://zenith-research.ca/ontology/terms/Artifact"
+                      ]
+                    }
+                  }
+                },
+                "manifest_ref": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "sha256",
+                    "schema_sha256",
+                    "context_sha256",
+                    "definition_set_digest",
+                    "profile_sha256",
+                    "object_id",
+                    "schema_id",
+                    "context_id",
+                    "profile_id",
+                    "schema",
+                    "store_id",
+                    "dataset_epoch",
+                    "object_revision",
+                    "canonical_version",
+                    "byte_length",
+                    "canonical_id",
+                    "object_type"
+                  ],
+                  "properties": {
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "schema_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "context_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "definition_set_digest": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "profile_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "object_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "schema_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "context_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "profile_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "schema": {
+                      "const": "service.object-ref.v1"
+                    },
+                    "store_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "dataset_epoch": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "object_revision": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "canonical_version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "byte_length": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "canonical_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                    },
+                    "object_type": {
+                      "enum": [
+                        "https://zenith-research.ca/ontology/terms/Request",
+                        "https://zenith-research.ca/ontology/terms/Case",
+                        "https://zenith-research.ca/ontology/terms/CasePlan",
+                        "https://zenith-research.ca/ontology/terms/Artifact"
+                      ]
+                    }
+                  }
+                },
+                "map_id": {
+                  "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+                  "type": "string"
+                },
+                "nodes": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "aggregation": {
+                        "enum": [
+                          "all-success",
+                          "any-success",
+                          "observe-only"
+                        ]
+                      },
+                      "node_id": {
+                        "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+                        "type": "string"
+                      },
+                      "step_ids": {
+                        "items": {
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\s\\S])",
+                          "type": "string"
+                        },
+                        "maxItems": 1000,
+                        "minItems": 1,
+                        "type": "array",
+                        "uniqueItems": true
+                      }
+                    },
+                    "required": [
+                      "node_id",
+                      "step_ids",
+                      "aggregation"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 500,
+                  "type": "array"
+                },
+                "pin": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "compilation_hash": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "process_id": {
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    "process_version": {
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\s\\S])",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "process_id",
+                    "process_version",
+                    "compilation_hash"
+                  ],
+                  "type": "object"
+                },
+                "plan_ref": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "sha256",
+                    "schema_sha256",
+                    "context_sha256",
+                    "definition_set_digest",
+                    "profile_sha256",
+                    "object_id",
+                    "schema_id",
+                    "context_id",
+                    "profile_id",
+                    "schema",
+                    "store_id",
+                    "dataset_epoch",
+                    "object_revision",
+                    "canonical_version",
+                    "byte_length",
+                    "canonical_id",
+                    "object_type"
+                  ],
+                  "properties": {
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "schema_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "context_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "definition_set_digest": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "profile_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "object_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "schema_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "context_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "profile_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "schema": {
+                      "const": "service.object-ref.v1"
+                    },
+                    "store_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "dataset_epoch": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "object_revision": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "canonical_version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "byte_length": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "canonical_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                    },
+                    "object_type": {
+                      "enum": [
+                        "https://zenith-research.ca/ontology/terms/Request",
+                        "https://zenith-research.ca/ontology/terms/Case",
+                        "https://zenith-research.ca/ontology/terms/CasePlan",
+                        "https://zenith-research.ca/ontology/terms/Artifact"
+                      ]
+                    }
+                  }
+                },
+                "runtime_store": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "activation_id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "dataset_epoch": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "store_id": {
+                      "format": "uuid",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "store_id",
+                    "dataset_epoch",
+                    "activation_id"
+                  ],
+                  "type": "object"
+                },
+                "schema": {
+                  "const": "case-execution-map.v1"
+                },
+                "source_refs": {
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "sha256",
+                      "schema_sha256",
+                      "context_sha256",
+                      "definition_set_digest",
+                      "profile_sha256",
+                      "object_id",
+                      "schema_id",
+                      "context_id",
+                      "profile_id",
+                      "schema",
+                      "store_id",
+                      "dataset_epoch",
+                      "object_revision",
+                      "canonical_version",
+                      "byte_length",
+                      "canonical_id",
+                      "object_type"
+                    ],
+                    "properties": {
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "schema_sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "context_sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "definition_set_digest": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "profile_sha256": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "object_id": {
+                        "type": "string",
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                      },
+                      "schema_id": {
+                        "type": "string",
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                      },
+                      "context_id": {
+                        "type": "string",
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                      },
+                      "profile_id": {
+                        "type": "string",
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                      },
+                      "schema": {
+                        "const": "service.object-ref.v1"
+                      },
+                      "store_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "dataset_epoch": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "object_revision": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "canonical_version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "byte_length": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "canonical_id": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                      },
+                      "object_type": {
+                        "enum": [
+                          "https://zenith-research.ca/ontology/terms/Request",
+                          "https://zenith-research.ca/ontology/terms/Case",
+                          "https://zenith-research.ca/ontology/terms/CasePlan",
+                          "https://zenith-research.ca/ontology/terms/Artifact"
+                        ]
+                      }
+                    }
+                  },
+                  "maxItems": 128,
+                  "type": "array",
+                  "uniqueItems": true
+                }
+              },
+              "required": [
+                "schema",
+                "map_id",
+                "case_ref",
+                "plan_ref",
+                "content_ref",
+                "source_refs",
+                "manifest_ref",
+                "runtime_store",
+                "pin",
+                "nodes",
+                "completion_semantics"
+              ],
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "request_id",
+        "operation",
+        "expected_store",
+        "resource",
+        "expected_version",
+        "payload"
+      ],
+      "properties": {
+        "schema": {
+          "const": "service.command.v2"
+        },
+        "request_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        "operation": {
           "const": "case.source.publish"
         },
         "expected_store": {

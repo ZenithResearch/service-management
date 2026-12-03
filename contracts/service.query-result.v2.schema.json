@@ -25,6 +25,8 @@
         "case.activity",
         "request.inspect",
         "command.result.get",
+        "case.execution-map.inspect",
+        "case.execution-map.list",
         "case.handling.inspect",
         "case.object.read",
         "case.plan.inspect",
@@ -1249,6 +1251,7 @@
                       "operation": {
                         "enum": [
                           "case.close",
+                          "case.execution-map.publish",
                           "case.plan.approve-and-release",
                           "case.plan.manifest.prepare",
                           "case.plan.proposal.publish",
@@ -4598,7 +4601,7 @@
       "if": {
         "properties": {
           "operation": {
-            "const": "case.object.read"
+            "const": "case.execution-map.list"
           }
         }
       },
@@ -4610,8 +4613,12 @@
             "required": [
               "case_id",
               "owner_observation",
-              "object_ref",
-              "document"
+              "plan_ref",
+              "map_refs",
+              "next_cursor",
+              "visibility_revision",
+              "coverage",
+              "complete"
             ],
             "properties": {
               "case_id": {
@@ -4641,7 +4648,292 @@
                   }
                 }
               },
-              "object_ref": {
+              "plan_ref": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "sha256",
+                  "schema_sha256",
+                  "context_sha256",
+                  "definition_set_digest",
+                  "profile_sha256",
+                  "object_id",
+                  "schema_id",
+                  "context_id",
+                  "profile_id",
+                  "schema",
+                  "store_id",
+                  "dataset_epoch",
+                  "object_revision",
+                  "canonical_version",
+                  "byte_length",
+                  "canonical_id",
+                  "object_type"
+                ],
+                "properties": {
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "schema_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "context_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "definition_set_digest": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "profile_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "object_id": {
+                    "type": "string",
+                    "format": "iri",
+                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                  },
+                  "schema_id": {
+                    "type": "string",
+                    "format": "iri",
+                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                  },
+                  "context_id": {
+                    "type": "string",
+                    "format": "iri",
+                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                  },
+                  "profile_id": {
+                    "type": "string",
+                    "format": "iri",
+                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                  },
+                  "schema": {
+                    "const": "service.object-ref.v1"
+                  },
+                  "store_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "dataset_epoch": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "object_revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "canonical_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "byte_length": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "canonical_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                  },
+                  "object_type": {
+                    "enum": [
+                      "https://zenith-research.ca/ontology/terms/Request",
+                      "https://zenith-research.ca/ontology/terms/Case",
+                      "https://zenith-research.ca/ontology/terms/CasePlan",
+                      "https://zenith-research.ca/ontology/terms/Artifact"
+                    ]
+                  }
+                }
+              },
+              "map_refs": {
+                "type": "array",
+                "maxItems": 100,
+                "uniqueItems": true,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "sha256",
+                    "schema_sha256",
+                    "context_sha256",
+                    "definition_set_digest",
+                    "profile_sha256",
+                    "object_id",
+                    "schema_id",
+                    "context_id",
+                    "profile_id",
+                    "schema",
+                    "store_id",
+                    "dataset_epoch",
+                    "object_revision",
+                    "canonical_version",
+                    "byte_length",
+                    "canonical_id",
+                    "object_type"
+                  ],
+                  "properties": {
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "schema_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "context_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "definition_set_digest": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "profile_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "object_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "schema_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "context_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "profile_id": {
+                      "type": "string",
+                      "format": "iri",
+                      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                    },
+                    "schema": {
+                      "const": "service.object-ref.v1"
+                    },
+                    "store_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "dataset_epoch": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "object_revision": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "canonical_version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "byte_length": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "canonical_id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                    },
+                    "object_type": {
+                      "enum": [
+                        "https://zenith-research.ca/ontology/terms/Request",
+                        "https://zenith-research.ca/ontology/terms/Case",
+                        "https://zenith-research.ca/ontology/terms/CasePlan",
+                        "https://zenith-research.ca/ontology/terms/Artifact"
+                      ]
+                    }
+                  }
+                }
+              },
+              "next_cursor": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 8192
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "visibility_revision": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "coverage": {
+                "const": "case_plan"
+              },
+              "complete": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "case.execution-map.inspect"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "case_id",
+              "owner_observation",
+              "map_ref",
+              "document",
+              "unmapped_node_ids"
+            ],
+            "properties": {
+              "case_id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+              },
+              "owner_observation": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "store_id",
+                  "dataset_epoch",
+                  "activation_id"
+                ],
+                "properties": {
+                  "store_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "dataset_epoch": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "activation_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              },
+              "map_ref": {
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
@@ -4745,7 +5037,7 @@
                 }
               },
               "document": {
-                "$id": "urn:service-management:semantic-document:v1",
+                "$id": "urn:service-management:execution-map-document:v1",
                 "$schema": "https://json-schema.org/draft/2020-12/schema",
                 "additionalProperties": false,
                 "properties": {
@@ -5033,7 +5325,7 @@
                     "type": "string"
                   },
                   "profile": {
-                    "const": "urn:service-management:semantic-profile:v1"
+                    "const": "urn:service-management:execution-map-profile:v1"
                   },
                   "projection": {
                     "type": "object"
@@ -5132,6 +5424,952 @@
                   "projection"
                 ],
                 "type": "object"
+              },
+              "unmapped_node_ids": {
+                "type": "array",
+                "maxItems": 500,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "case.object.read"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "case_id",
+              "owner_observation",
+              "object_ref",
+              "document"
+            ],
+            "properties": {
+              "case_id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+              },
+              "owner_observation": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "store_id",
+                  "dataset_epoch",
+                  "activation_id"
+                ],
+                "properties": {
+                  "store_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "dataset_epoch": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "activation_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              },
+              "object_ref": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "sha256",
+                  "schema_sha256",
+                  "context_sha256",
+                  "definition_set_digest",
+                  "profile_sha256",
+                  "object_id",
+                  "schema_id",
+                  "context_id",
+                  "profile_id",
+                  "schema",
+                  "store_id",
+                  "dataset_epoch",
+                  "object_revision",
+                  "canonical_version",
+                  "byte_length",
+                  "canonical_id",
+                  "object_type"
+                ],
+                "properties": {
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "schema_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "context_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "definition_set_digest": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "profile_sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "object_id": {
+                    "type": "string",
+                    "format": "iri",
+                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                  },
+                  "schema_id": {
+                    "type": "string",
+                    "format": "iri",
+                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                  },
+                  "context_id": {
+                    "type": "string",
+                    "format": "iri",
+                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                  },
+                  "profile_id": {
+                    "type": "string",
+                    "format": "iri",
+                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                  },
+                  "schema": {
+                    "const": "service.object-ref.v1"
+                  },
+                  "store_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "dataset_epoch": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "object_revision": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "canonical_version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "byte_length": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "canonical_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                  },
+                  "object_type": {
+                    "enum": [
+                      "https://zenith-research.ca/ontology/terms/Request",
+                      "https://zenith-research.ca/ontology/terms/Case",
+                      "https://zenith-research.ca/ontology/terms/CasePlan",
+                      "https://zenith-research.ca/ontology/terms/Artifact"
+                    ]
+                  }
+                }
+              },
+              "document": {
+                "oneOf": [
+                  {
+                    "$id": "urn:service-management:semantic-document:v1",
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "additionalProperties": false,
+                    "properties": {
+                      "@context": {
+                        "const": {
+                          "@version": 1.1,
+                          "assertion": {
+                            "@id": "sm:assertion"
+                          },
+                          "binding": {
+                            "@id": "sm:binding",
+                            "@type": "@json"
+                          },
+                          "carryForwardOutputs": {
+                            "@id": "sm:carryForwardOutputs",
+                            "@type": "@id"
+                          },
+                          "case": {
+                            "@id": "dcterms:subject",
+                            "@type": "@id"
+                          },
+                          "caseSnapshot": {
+                            "@id": "sm:caseSnapshot",
+                            "@type": "@id"
+                          },
+                          "chronologicalPredecessor": {
+                            "@id": "sm:chronologicalPredecessor",
+                            "@type": "@id"
+                          },
+                          "content": {
+                            "@id": "sm:content",
+                            "@type": "@json"
+                          },
+                          "createdBy": {
+                            "@id": "prov:wasAttributedTo",
+                            "@type": "@id"
+                          },
+                          "currentApprovedPlan": {
+                            "@id": "sm:currentApprovedPlan",
+                            "@type": "@id"
+                          },
+                          "dcterms": "http://purl.org/dc/terms/",
+                          "description": "dcterms:description",
+                          "id": "@id",
+                          "label": "rdfs:label",
+                          "legacyPlan": {
+                            "@id": "sm:legacyPlan",
+                            "@type": "@json"
+                          },
+                          "manifestSnapshot": {
+                            "@id": "sm:manifestSnapshot",
+                            "@type": "@id"
+                          },
+                          "nativeApproval": {
+                            "@id": "sm:nativeApproval",
+                            "@type": "@id"
+                          },
+                          "planSnapshot": {
+                            "@id": "sm:planSnapshot",
+                            "@type": "@id"
+                          },
+                          "policySnapshot": {
+                            "@id": "sm:policySnapshot",
+                            "@type": "@id"
+                          },
+                          "profile": {
+                            "@id": "sm:profile",
+                            "@type": "@id"
+                          },
+                          "projection": {
+                            "@id": "sm:projection",
+                            "@type": "@json"
+                          },
+                          "prov": "http://www.w3.org/ns/prov#",
+                          "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+                          "record": {
+                            "@id": "sm:record",
+                            "@type": "@json"
+                          },
+                          "recordSchema": {
+                            "@id": "sm:recordSchema",
+                            "@type": "@id"
+                          },
+                          "references": {
+                            "@id": "dcterms:references",
+                            "@type": "@id"
+                          },
+                          "requestSnapshot": {
+                            "@id": "sm:requestSnapshot",
+                            "@type": "@id"
+                          },
+                          "requests": {
+                            "@id": "dcterms:references",
+                            "@type": "@id"
+                          },
+                          "revisionMetadata": {
+                            "@id": "sm:revisionMetadata",
+                            "@type": "@json"
+                          },
+                          "sm": "urn:service-management:terms:",
+                          "snapshot": {
+                            "@id": "sm:snapshot",
+                            "@type": "@json"
+                          },
+                          "source": {
+                            "@id": "dcterms:source",
+                            "@type": "@id"
+                          },
+                          "sourceEvidence": {
+                            "@id": "dcterms:references",
+                            "@type": "@id"
+                          },
+                          "subject": {
+                            "@id": "dcterms:subject",
+                            "@type": "@id"
+                          },
+                          "supersededBy": {
+                            "@id": "zn:supersededBy",
+                            "@type": "@id"
+                          },
+                          "type": "@type",
+                          "wasDerivedFrom": {
+                            "@id": "prov:wasDerivedFrom",
+                            "@type": "@id"
+                          },
+                          "wasRevisionOf": {
+                            "@id": "prov:wasRevisionOf",
+                            "@type": "@id"
+                          },
+                          "zn": "https://zenith-research.ca/ontology/terms/"
+                        }
+                      },
+                      "assertion": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "format": "iri",
+                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                            "type": "string"
+                          },
+                          "supersededBy": {
+                            "format": "iri",
+                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "supersededBy"
+                        ],
+                        "type": "object"
+                      },
+                      "binding": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "basis": {
+                            "enum": [
+                              "native-command",
+                              "legacy-adoption"
+                            ]
+                          },
+                          "canonical_id": {
+                            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+                            "type": "string"
+                          },
+                          "canonical_version": {
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "dataset_epoch": {
+                            "maxLength": 4096,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "observed_at": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "store_id": {
+                            "maxLength": 4096,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "validation_context": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "store_id",
+                          "dataset_epoch",
+                          "canonical_id",
+                          "canonical_version",
+                          "basis",
+                          "observed_at"
+                        ],
+                        "type": "object"
+                      },
+                      "carryForwardOutputs": {
+                        "items": {
+                          "format": "iri",
+                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                          "type": "string"
+                        },
+                        "maxItems": 256,
+                        "minItems": 0,
+                        "type": "array"
+                      },
+                      "case": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "caseSnapshot": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "chronologicalPredecessor": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "content": {
+                        "type": "object"
+                      },
+                      "createdBy": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "currentApprovedPlan": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "description": {
+                        "maxLength": 65536,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "id": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "label": {
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "legacyPlan": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "record": {
+                            "type": "object"
+                          },
+                          "state": {
+                            "const": "native-only"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "record"
+                        ],
+                        "type": "object"
+                      },
+                      "manifestSnapshot": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "nativeApproval": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "planSnapshot": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "policySnapshot": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "profile": {
+                        "const": "urn:service-management:semantic-profile:v1"
+                      },
+                      "projection": {
+                        "type": "object"
+                      },
+                      "record": {
+                        "type": "object"
+                      },
+                      "recordSchema": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "references": {
+                        "items": {
+                          "format": "iri",
+                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                          "type": "string"
+                        },
+                        "maxItems": 256,
+                        "minItems": 0,
+                        "type": "array"
+                      },
+                      "requestSnapshot": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "requests": {
+                        "items": {
+                          "format": "iri",
+                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                          "type": "string"
+                        },
+                        "maxItems": 256,
+                        "minItems": 0,
+                        "type": "array"
+                      },
+                      "revisionMetadata": {
+                        "type": "object"
+                      },
+                      "snapshot": {
+                        "type": "object"
+                      },
+                      "source": {
+                        "items": {
+                          "format": "iri",
+                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                          "type": "string"
+                        },
+                        "maxItems": 256,
+                        "minItems": 0,
+                        "type": "array"
+                      },
+                      "sourceEvidence": {
+                        "items": {
+                          "format": "iri",
+                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                          "type": "string"
+                        },
+                        "maxItems": 256,
+                        "minItems": 0,
+                        "type": "array"
+                      },
+                      "subject": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "https://zenith-research.ca/ontology/terms/Request",
+                          "https://zenith-research.ca/ontology/terms/Case",
+                          "https://zenith-research.ca/ontology/terms/CasePlan",
+                          "https://zenith-research.ca/ontology/terms/Artifact"
+                        ]
+                      },
+                      "wasDerivedFrom": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "wasRevisionOf": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "@context",
+                      "id",
+                      "type",
+                      "profile",
+                      "binding",
+                      "recordSchema",
+                      "record",
+                      "projection"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "$id": "urn:service-management:execution-map-document:v1",
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "additionalProperties": false,
+                    "properties": {
+                      "@context": {
+                        "const": {
+                          "@version": 1.1,
+                          "assertion": {
+                            "@id": "sm:assertion"
+                          },
+                          "binding": {
+                            "@id": "sm:binding",
+                            "@type": "@json"
+                          },
+                          "carryForwardOutputs": {
+                            "@id": "sm:carryForwardOutputs",
+                            "@type": "@id"
+                          },
+                          "case": {
+                            "@id": "dcterms:subject",
+                            "@type": "@id"
+                          },
+                          "caseSnapshot": {
+                            "@id": "sm:caseSnapshot",
+                            "@type": "@id"
+                          },
+                          "chronologicalPredecessor": {
+                            "@id": "sm:chronologicalPredecessor",
+                            "@type": "@id"
+                          },
+                          "content": {
+                            "@id": "sm:content",
+                            "@type": "@json"
+                          },
+                          "createdBy": {
+                            "@id": "prov:wasAttributedTo",
+                            "@type": "@id"
+                          },
+                          "currentApprovedPlan": {
+                            "@id": "sm:currentApprovedPlan",
+                            "@type": "@id"
+                          },
+                          "dcterms": "http://purl.org/dc/terms/",
+                          "description": "dcterms:description",
+                          "id": "@id",
+                          "label": "rdfs:label",
+                          "legacyPlan": {
+                            "@id": "sm:legacyPlan",
+                            "@type": "@json"
+                          },
+                          "manifestSnapshot": {
+                            "@id": "sm:manifestSnapshot",
+                            "@type": "@id"
+                          },
+                          "nativeApproval": {
+                            "@id": "sm:nativeApproval",
+                            "@type": "@id"
+                          },
+                          "planSnapshot": {
+                            "@id": "sm:planSnapshot",
+                            "@type": "@id"
+                          },
+                          "policySnapshot": {
+                            "@id": "sm:policySnapshot",
+                            "@type": "@id"
+                          },
+                          "profile": {
+                            "@id": "sm:profile",
+                            "@type": "@id"
+                          },
+                          "projection": {
+                            "@id": "sm:projection",
+                            "@type": "@json"
+                          },
+                          "prov": "http://www.w3.org/ns/prov#",
+                          "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+                          "record": {
+                            "@id": "sm:record",
+                            "@type": "@json"
+                          },
+                          "recordSchema": {
+                            "@id": "sm:recordSchema",
+                            "@type": "@id"
+                          },
+                          "references": {
+                            "@id": "dcterms:references",
+                            "@type": "@id"
+                          },
+                          "requestSnapshot": {
+                            "@id": "sm:requestSnapshot",
+                            "@type": "@id"
+                          },
+                          "requests": {
+                            "@id": "dcterms:references",
+                            "@type": "@id"
+                          },
+                          "revisionMetadata": {
+                            "@id": "sm:revisionMetadata",
+                            "@type": "@json"
+                          },
+                          "sm": "urn:service-management:terms:",
+                          "snapshot": {
+                            "@id": "sm:snapshot",
+                            "@type": "@json"
+                          },
+                          "source": {
+                            "@id": "dcterms:source",
+                            "@type": "@id"
+                          },
+                          "sourceEvidence": {
+                            "@id": "dcterms:references",
+                            "@type": "@id"
+                          },
+                          "subject": {
+                            "@id": "dcterms:subject",
+                            "@type": "@id"
+                          },
+                          "supersededBy": {
+                            "@id": "zn:supersededBy",
+                            "@type": "@id"
+                          },
+                          "type": "@type",
+                          "wasDerivedFrom": {
+                            "@id": "prov:wasDerivedFrom",
+                            "@type": "@id"
+                          },
+                          "wasRevisionOf": {
+                            "@id": "prov:wasRevisionOf",
+                            "@type": "@id"
+                          },
+                          "zn": "https://zenith-research.ca/ontology/terms/"
+                        }
+                      },
+                      "assertion": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "format": "iri",
+                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                            "type": "string"
+                          },
+                          "supersededBy": {
+                            "format": "iri",
+                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "supersededBy"
+                        ],
+                        "type": "object"
+                      },
+                      "binding": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "basis": {
+                            "enum": [
+                              "native-command",
+                              "legacy-adoption"
+                            ]
+                          },
+                          "canonical_id": {
+                            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+                            "type": "string"
+                          },
+                          "canonical_version": {
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "dataset_epoch": {
+                            "maxLength": 4096,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "observed_at": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "store_id": {
+                            "maxLength": 4096,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "validation_context": {
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "store_id",
+                          "dataset_epoch",
+                          "canonical_id",
+                          "canonical_version",
+                          "basis",
+                          "observed_at"
+                        ],
+                        "type": "object"
+                      },
+                      "carryForwardOutputs": {
+                        "items": {
+                          "format": "iri",
+                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                          "type": "string"
+                        },
+                        "maxItems": 256,
+                        "minItems": 0,
+                        "type": "array"
+                      },
+                      "case": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "caseSnapshot": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "chronologicalPredecessor": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "content": {
+                        "type": "object"
+                      },
+                      "createdBy": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "currentApprovedPlan": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "description": {
+                        "maxLength": 65536,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "id": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "label": {
+                        "maxLength": 4096,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "legacyPlan": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "record": {
+                            "type": "object"
+                          },
+                          "state": {
+                            "const": "native-only"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "record"
+                        ],
+                        "type": "object"
+                      },
+                      "manifestSnapshot": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "nativeApproval": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "planSnapshot": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "policySnapshot": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "profile": {
+                        "const": "urn:service-management:execution-map-profile:v1"
+                      },
+                      "projection": {
+                        "type": "object"
+                      },
+                      "record": {
+                        "type": "object"
+                      },
+                      "recordSchema": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "references": {
+                        "items": {
+                          "format": "iri",
+                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                          "type": "string"
+                        },
+                        "maxItems": 256,
+                        "minItems": 0,
+                        "type": "array"
+                      },
+                      "requestSnapshot": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "requests": {
+                        "items": {
+                          "format": "iri",
+                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                          "type": "string"
+                        },
+                        "maxItems": 256,
+                        "minItems": 0,
+                        "type": "array"
+                      },
+                      "revisionMetadata": {
+                        "type": "object"
+                      },
+                      "snapshot": {
+                        "type": "object"
+                      },
+                      "source": {
+                        "items": {
+                          "format": "iri",
+                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                          "type": "string"
+                        },
+                        "maxItems": 256,
+                        "minItems": 0,
+                        "type": "array"
+                      },
+                      "sourceEvidence": {
+                        "items": {
+                          "format": "iri",
+                          "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                          "type": "string"
+                        },
+                        "maxItems": 256,
+                        "minItems": 0,
+                        "type": "array"
+                      },
+                      "subject": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "type": {
+                        "enum": [
+                          "https://zenith-research.ca/ontology/terms/Request",
+                          "https://zenith-research.ca/ontology/terms/Case",
+                          "https://zenith-research.ca/ontology/terms/CasePlan",
+                          "https://zenith-research.ca/ontology/terms/Artifact"
+                        ]
+                      },
+                      "wasDerivedFrom": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      },
+                      "wasRevisionOf": {
+                        "format": "iri",
+                        "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "@context",
+                      "id",
+                      "type",
+                      "profile",
+                      "binding",
+                      "recordSchema",
+                      "record",
+                      "projection"
+                    ],
+                    "type": "object"
+                  }
+                ]
               }
             }
           }
@@ -6920,6 +8158,718 @@
                         "$schema": "https://json-schema.org/draft/2020-12/schema",
                         "$id": "urn:service-management:command:v2",
                         "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "schema",
+                              "request_id",
+                              "operation",
+                              "expected_store",
+                              "resource",
+                              "expected_version",
+                              "payload"
+                            ],
+                            "properties": {
+                              "schema": {
+                                "const": "service.command.v2"
+                              },
+                              "request_id": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                              },
+                              "operation": {
+                                "const": "case.execution-map.publish"
+                              },
+                              "expected_store": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "store_id",
+                                  "dataset_epoch"
+                                ],
+                                "properties": {
+                                  "store_id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  },
+                                  "dataset_epoch": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                  }
+                                }
+                              },
+                              "resource": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "kind",
+                                  "id"
+                                ],
+                                "properties": {
+                                  "kind": {
+                                    "const": "Case"
+                                  },
+                                  "id": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                                  }
+                                }
+                              },
+                              "expected_version": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "payload": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "request_version",
+                                  "content"
+                                ],
+                                "properties": {
+                                  "request_version": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "content": {
+                                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "case_ref": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                          "sha256",
+                                          "schema_sha256",
+                                          "context_sha256",
+                                          "definition_set_digest",
+                                          "profile_sha256",
+                                          "object_id",
+                                          "schema_id",
+                                          "context_id",
+                                          "profile_id",
+                                          "schema",
+                                          "store_id",
+                                          "dataset_epoch",
+                                          "object_revision",
+                                          "canonical_version",
+                                          "byte_length",
+                                          "canonical_id",
+                                          "object_type"
+                                        ],
+                                        "properties": {
+                                          "sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "schema_sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "context_sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "definition_set_digest": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "profile_sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "object_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "schema_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "context_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "profile_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "schema": {
+                                            "const": "service.object-ref.v1"
+                                          },
+                                          "store_id": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                          },
+                                          "dataset_epoch": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                          },
+                                          "object_revision": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "canonical_version": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "byte_length": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "canonical_id": {
+                                            "type": "string",
+                                            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                                          },
+                                          "object_type": {
+                                            "enum": [
+                                              "https://zenith-research.ca/ontology/terms/Request",
+                                              "https://zenith-research.ca/ontology/terms/Case",
+                                              "https://zenith-research.ca/ontology/terms/CasePlan",
+                                              "https://zenith-research.ca/ontology/terms/Artifact"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "completion_semantics": {
+                                        "const": "runtime-support-only"
+                                      },
+                                      "content_ref": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                          "sha256",
+                                          "schema_sha256",
+                                          "context_sha256",
+                                          "definition_set_digest",
+                                          "profile_sha256",
+                                          "object_id",
+                                          "schema_id",
+                                          "context_id",
+                                          "profile_id",
+                                          "schema",
+                                          "store_id",
+                                          "dataset_epoch",
+                                          "object_revision",
+                                          "canonical_version",
+                                          "byte_length",
+                                          "canonical_id",
+                                          "object_type"
+                                        ],
+                                        "properties": {
+                                          "sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "schema_sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "context_sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "definition_set_digest": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "profile_sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "object_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "schema_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "context_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "profile_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "schema": {
+                                            "const": "service.object-ref.v1"
+                                          },
+                                          "store_id": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                          },
+                                          "dataset_epoch": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                          },
+                                          "object_revision": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "canonical_version": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "byte_length": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "canonical_id": {
+                                            "type": "string",
+                                            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                                          },
+                                          "object_type": {
+                                            "enum": [
+                                              "https://zenith-research.ca/ontology/terms/Request",
+                                              "https://zenith-research.ca/ontology/terms/Case",
+                                              "https://zenith-research.ca/ontology/terms/CasePlan",
+                                              "https://zenith-research.ca/ontology/terms/Artifact"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "manifest_ref": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                          "sha256",
+                                          "schema_sha256",
+                                          "context_sha256",
+                                          "definition_set_digest",
+                                          "profile_sha256",
+                                          "object_id",
+                                          "schema_id",
+                                          "context_id",
+                                          "profile_id",
+                                          "schema",
+                                          "store_id",
+                                          "dataset_epoch",
+                                          "object_revision",
+                                          "canonical_version",
+                                          "byte_length",
+                                          "canonical_id",
+                                          "object_type"
+                                        ],
+                                        "properties": {
+                                          "sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "schema_sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "context_sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "definition_set_digest": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "profile_sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "object_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "schema_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "context_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "profile_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "schema": {
+                                            "const": "service.object-ref.v1"
+                                          },
+                                          "store_id": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                          },
+                                          "dataset_epoch": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                          },
+                                          "object_revision": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "canonical_version": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "byte_length": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "canonical_id": {
+                                            "type": "string",
+                                            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                                          },
+                                          "object_type": {
+                                            "enum": [
+                                              "https://zenith-research.ca/ontology/terms/Request",
+                                              "https://zenith-research.ca/ontology/terms/Case",
+                                              "https://zenith-research.ca/ontology/terms/CasePlan",
+                                              "https://zenith-research.ca/ontology/terms/Artifact"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "map_id": {
+                                        "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+                                        "type": "string"
+                                      },
+                                      "nodes": {
+                                        "items": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "aggregation": {
+                                              "enum": [
+                                                "all-success",
+                                                "any-success",
+                                                "observe-only"
+                                              ]
+                                            },
+                                            "node_id": {
+                                              "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+                                              "type": "string"
+                                            },
+                                            "step_ids": {
+                                              "items": {
+                                                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\s\\S])",
+                                                "type": "string"
+                                              },
+                                              "maxItems": 1000,
+                                              "minItems": 1,
+                                              "type": "array",
+                                              "uniqueItems": true
+                                            }
+                                          },
+                                          "required": [
+                                            "node_id",
+                                            "step_ids",
+                                            "aggregation"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        "maxItems": 500,
+                                        "type": "array"
+                                      },
+                                      "pin": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "compilation_hash": {
+                                            "pattern": "^[a-f0-9]{64}$",
+                                            "type": "string"
+                                          },
+                                          "process_id": {
+                                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\s\\S])",
+                                            "type": "string"
+                                          },
+                                          "process_version": {
+                                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\\s\\S])",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "process_id",
+                                          "process_version",
+                                          "compilation_hash"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "plan_ref": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                          "sha256",
+                                          "schema_sha256",
+                                          "context_sha256",
+                                          "definition_set_digest",
+                                          "profile_sha256",
+                                          "object_id",
+                                          "schema_id",
+                                          "context_id",
+                                          "profile_id",
+                                          "schema",
+                                          "store_id",
+                                          "dataset_epoch",
+                                          "object_revision",
+                                          "canonical_version",
+                                          "byte_length",
+                                          "canonical_id",
+                                          "object_type"
+                                        ],
+                                        "properties": {
+                                          "sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "schema_sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "context_sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "definition_set_digest": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "profile_sha256": {
+                                            "type": "string",
+                                            "pattern": "^[a-f0-9]{64}$"
+                                          },
+                                          "object_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "schema_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "context_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "profile_id": {
+                                            "type": "string",
+                                            "format": "iri",
+                                            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                          },
+                                          "schema": {
+                                            "const": "service.object-ref.v1"
+                                          },
+                                          "store_id": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                          },
+                                          "dataset_epoch": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                          },
+                                          "object_revision": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "canonical_version": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "byte_length": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "canonical_id": {
+                                            "type": "string",
+                                            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                                          },
+                                          "object_type": {
+                                            "enum": [
+                                              "https://zenith-research.ca/ontology/terms/Request",
+                                              "https://zenith-research.ca/ontology/terms/Case",
+                                              "https://zenith-research.ca/ontology/terms/CasePlan",
+                                              "https://zenith-research.ca/ontology/terms/Artifact"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "runtime_store": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "activation_id": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          },
+                                          "dataset_epoch": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          },
+                                          "store_id": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "store_id",
+                                          "dataset_epoch",
+                                          "activation_id"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "schema": {
+                                        "const": "case-execution-map.v1"
+                                      },
+                                      "source_refs": {
+                                        "items": {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": [
+                                            "sha256",
+                                            "schema_sha256",
+                                            "context_sha256",
+                                            "definition_set_digest",
+                                            "profile_sha256",
+                                            "object_id",
+                                            "schema_id",
+                                            "context_id",
+                                            "profile_id",
+                                            "schema",
+                                            "store_id",
+                                            "dataset_epoch",
+                                            "object_revision",
+                                            "canonical_version",
+                                            "byte_length",
+                                            "canonical_id",
+                                            "object_type"
+                                          ],
+                                          "properties": {
+                                            "sha256": {
+                                              "type": "string",
+                                              "pattern": "^[a-f0-9]{64}$"
+                                            },
+                                            "schema_sha256": {
+                                              "type": "string",
+                                              "pattern": "^[a-f0-9]{64}$"
+                                            },
+                                            "context_sha256": {
+                                              "type": "string",
+                                              "pattern": "^[a-f0-9]{64}$"
+                                            },
+                                            "definition_set_digest": {
+                                              "type": "string",
+                                              "pattern": "^[a-f0-9]{64}$"
+                                            },
+                                            "profile_sha256": {
+                                              "type": "string",
+                                              "pattern": "^[a-f0-9]{64}$"
+                                            },
+                                            "object_id": {
+                                              "type": "string",
+                                              "format": "iri",
+                                              "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                            },
+                                            "schema_id": {
+                                              "type": "string",
+                                              "format": "iri",
+                                              "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                            },
+                                            "context_id": {
+                                              "type": "string",
+                                              "format": "iri",
+                                              "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                            },
+                                            "profile_id": {
+                                              "type": "string",
+                                              "format": "iri",
+                                              "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                            },
+                                            "schema": {
+                                              "const": "service.object-ref.v1"
+                                            },
+                                            "store_id": {
+                                              "type": "string",
+                                              "format": "uuid"
+                                            },
+                                            "dataset_epoch": {
+                                              "type": "string",
+                                              "format": "uuid"
+                                            },
+                                            "object_revision": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "canonical_version": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "byte_length": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "canonical_id": {
+                                              "type": "string",
+                                              "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                                            },
+                                            "object_type": {
+                                              "enum": [
+                                                "https://zenith-research.ca/ontology/terms/Request",
+                                                "https://zenith-research.ca/ontology/terms/Case",
+                                                "https://zenith-research.ca/ontology/terms/CasePlan",
+                                                "https://zenith-research.ca/ontology/terms/Artifact"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "maxItems": 128,
+                                        "type": "array",
+                                        "uniqueItems": true
+                                      }
+                                    },
+                                    "required": [
+                                      "schema",
+                                      "map_id",
+                                      "case_ref",
+                                      "plan_ref",
+                                      "content_ref",
+                                      "source_refs",
+                                      "manifest_ref",
+                                      "runtime_store",
+                                      "pin",
+                                      "nodes",
+                                      "completion_semantics"
+                                    ],
+                                    "type": "object"
+                                  }
+                                }
+                              }
+                            }
+                          },
                           {
                             "type": "object",
                             "additionalProperties": false,

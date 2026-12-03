@@ -57,6 +57,7 @@
     "operation": {
       "enum": [
         "case.close",
+        "case.execution-map.publish",
         "case.plan.approve-and-release",
         "case.plan.manifest.prepare",
         "case.plan.proposal.publish",

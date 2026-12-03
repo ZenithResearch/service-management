@@ -13,7 +13,7 @@ from .contracts import Command, Resource, canonical, identifier, load_json
 from .errors import ServiceError
 from .store_identity import StoreMetadata, metadata_from, _uuid
 
-GUARDED_READ_OPERATIONS=frozenset({"case.handling.inspect","case.object.read","case.plan.inspect","case.release.inspect","case.replacement.inspect"})
+GUARDED_READ_OPERATIONS=frozenset({"case.execution-map.list","case.execution-map.inspect","case.handling.inspect","case.object.read","case.plan.inspect","case.release.inspect","case.replacement.inspect"})
 QUERY_RESOURCES = {"store.describe": "Store", "case.list": "CaseCollection", "case.inspect": "Case", "case.activity": "Case", "request.inspect": "ServiceRequest", "command.result.get": None}
 QUERY_RESOURCES.update({op:"Case" for op in GUARDED_READ_OPERATIONS})
 READ_OPERATIONS = frozenset(QUERY_RESOURCES)
@@ -65,10 +65,15 @@ class QueryV2:
         elif op == "case.activity":
             if set(p) != {"limit", "after_sequence"} or type(p["limit"]) is not int or not 1 <= p["limit"] <= 100 or type(p["after_sequence"]) is not int or p["after_sequence"] < 0:
                 raise ServiceError("invalid_command")
-        elif op=="case.object.read":
+        elif op=="case.execution-map.list":
             from .guarded_contracts import ref_shape
-            if set(p)!={"ref"}:raise ServiceError("invalid_command")
-            ref_shape(p["ref"])
+            if set(p)!={"plan_ref","limit","cursor"} or type(p['limit']) is not int or not 1<=p['limit']<=100 or p['cursor'] is not None and (not isinstance(p['cursor'],str) or len(p['cursor'])>8192):raise ServiceError('invalid_command')
+            ref_shape(p['plan_ref'])
+        elif op in ("case.object.read","case.execution-map.inspect"):
+            from .guarded_contracts import ref_shape
+            key="map_ref" if op=="case.execution-map.inspect" else "ref"
+            if set(p)!={key}:raise ServiceError("invalid_command")
+            ref_shape(p[key])
         elif op in {"case.plan.inspect","case.release.inspect","case.replacement.inspect"}:
             key={"case.plan.inspect":"plan_id","case.release.inspect":"release_id","case.replacement.inspect":"intent_id"}[op]
             if set(p)!={key} or not identifier(p[key]):raise ServiceError("invalid_command")
@@ -322,7 +327,7 @@ class CaseReads:
         self._visible(c,q.resource.kind,q.resource.id,scope)
         if q.operation in GUARDED_READ_OPERATIONS:
             from .guarded_reads import execute
-            return execute(self.service,tx,q,meta,now)
+            return execute(self.service,tx,q,meta,now,verified=v,cursor_key=key)
         if q.operation=="command.result.get":
             from .guarded_contracts import parse_command
             command=parse_command(q.payload["command"])

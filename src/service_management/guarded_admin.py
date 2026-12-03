@@ -24,13 +24,15 @@ def _plan(path):
     from .semantic_profile import decode_document
     v=decode_document(_private_read(path,limit=MAX_PLAN))
     fields={'schema','plan_id','database','metadata','source_sha256','source_schema','backup','backup_sha256','semantic_root','profile_sha256','policy_content','prepared_at'}
-    if (set(v)!=fields or v['schema']!='service.semantic-setup-plan.v1' or not _uuid(v['plan_id'])
+    if v.get('schema')=='service.semantic-setup-plan.v2':fields.add('execution_profile_sha256')
+    if (set(v)!=fields or v['schema'] not in ('service.semantic-setup-plan.v1','service.semantic-setup-plan.v2') or not _uuid(v['plan_id'])
             or v['source_schema'] not in (4,5) or type(v['semantic_root']) is not str):raise ServiceError('invalid_identity_plan')
     StoreMetadata.parse(v['metadata'])
     return v
 
 
-def setup_plan(storage,semantic_root,plan_file,policy_content,*,clock):
+def setup_plan(storage,semantic_root,plan_file,policy_content,*,clock,execution_maps=False):
+    if type(execution_maps) is not bool:raise ServiceError('invalid_identity_plan')
     from .semantic_profile import SemanticProfile,POLICY_SCHEMA,bounded_copy
     profile=SemanticProfile();policy_content=bounded_copy(policy_content);profile.validate(policy_content,POLICY_SCHEMA)
     root=Path(semantic_root);path=Path(plan_file)
@@ -56,6 +58,9 @@ def setup_plan(storage,semantic_root,plan_file,policy_content,*,clock):
        'metadata':asdict(metadata),'source_sha256':fingerprint,'source_schema':version,'backup':str(backup),'backup_sha256':_sha(_private_read(backup)),
        'semantic_root':str(root),'profile_sha256':profile.profile_hash,'policy_content':policy_content,
        'prepared_at':datetime.fromtimestamp(clock(),UTC).isoformat()}
+    if execution_maps:
+        from .execution_map_profile import ExecutionMapProfile
+        v.update(schema='service.semantic-setup-plan.v2',execution_profile_sha256=ExecutionMapProfile().profile_hash)
     _atomic(path,v);return v
 
 
@@ -66,6 +71,9 @@ def setup_apply(storage,plan_file,*,clock):
     path=Path(plan_file);v=_plan(path)
     profile=SemanticProfile()
     profile.validate(v['policy_content'],POLICY_SCHEMA)
+    if v['schema']=='service.semantic-setup-plan.v2':
+        from .execution_map_profile import ExecutionMapProfile
+        if v['execution_profile_sha256']!=ExecutionMapProfile().profile_hash:raise ServiceError('invalid_identity_plan')
     if v['profile_sha256']!=profile.profile_hash or v['database']!=str(storage.database):raise ServiceError('invalid_identity_plan')
     backup=path.with_name(path.name+'.backup.sqlite')
     if str(backup)!=v['backup'] or _sha(_private_read(backup))!=v['backup_sha256']:raise ServiceError('identity_backup_changed')
@@ -82,6 +90,9 @@ def setup_apply(storage,plan_file,*,clock):
         from .queries_v2 import install_directory
         install_directory(c)
         repository.initialize_root();install_semantic_schema(c)
+        if v['schema']=='service.semantic-setup-plan.v2':
+            from .execution_maps import install_map_schema
+            install_map_schema(c)
         now=datetime.fromtimestamp(clock(),UTC).isoformat()
         # Existing identifiers, versions, times, IRIs and native bytes are
         # adopted explicitly, never renumbered or replaced with migration time.
@@ -94,6 +105,7 @@ def setup_apply(storage,plan_file,*,clock):
         c.execute('CREATE TABLE IF NOT EXISTS owner_semantic_setup_results(plan_id TEXT PRIMARY KEY,plan_digest TEXT NOT NULL,result_json TEXT NOT NULL)')
         result={'schema':'service.semantic-setup-result.v1','plan_id':v['plan_id'],'store_id':metadata.store_id,'dataset_epoch':metadata.dataset_epoch,
                 'semantic_root':v['semantic_root'],'policy_ref':policy,'schema_version':5}
+        if v['schema']=='service.semantic-setup-plan.v2':result.update(schema='service.semantic-setup-result.v2',execution_profile_sha256=v['execution_profile_sha256'])
         c.execute('INSERT INTO owner_semantic_setup_results VALUES(?,?,?)',(v['plan_id'],digest(v),canonical(result)))
         for op in ('UPDATE','DELETE'):
             c.execute('CREATE TRIGGER IF NOT EXISTS semantic_setup_immutable_'+op.lower()+' BEFORE '+op+' ON owner_semantic_setup_results BEGIN SELECT RAISE(ABORT,\'immutable_record\'); END')
@@ -116,7 +128,7 @@ def main():
     parser.add_argument('--database',required=True)
     parser.add_argument('--objects',required=True)
     commands=parser.add_subparsers(dest='operation',required=True)
-    setup=commands.add_parser('setup-plan');setup.add_argument('--plan',required=True);setup.add_argument('--policy',required=True)
+    setup=commands.add_parser('setup-plan');setup.add_argument('--plan',required=True);setup.add_argument('--policy',required=True);setup.add_argument('--execution-maps',action='store_true')
     apply=commands.add_parser('setup-apply');apply.add_argument('--plan',required=True)
     recover=commands.add_parser('setup-recover');recover.add_argument('--plan',required=True)
     policy=commands.add_parser('policy-plan');policy.add_argument('--plan',required=True);policy.add_argument('--policy-ref',required=True);policy.add_argument('--case',action='append',default=[]);policy.add_argument('--new-case-lane',choices=('legacy_v1','guarded_v2'),default='guarded_v2')
@@ -125,7 +137,7 @@ def main():
     try:
         storage=SQLiteUnitOfWork(args.database,identity_mode='required')
         if args.operation=='setup-plan':
-            value=setup_plan(storage,args.objects,args.plan,decode_document(_private_read(Path(args.policy),limit=MAX_PLAN)),clock=time.time)
+            value=setup_plan(storage,args.objects,args.plan,decode_document(_private_read(Path(args.policy),limit=MAX_PLAN)),clock=time.time,execution_maps=args.execution_maps)
         elif args.operation in ('setup-apply','setup-recover'):
             if _plan(Path(args.plan))['semantic_root']!=args.objects:raise ServiceError('invalid_identity_plan')
             value=setup_apply(storage,args.plan,clock=time.time)
