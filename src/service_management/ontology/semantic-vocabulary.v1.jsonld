@@ -1,0 +1,105 @@
+{
+  "@context": {
+    "sm": "urn:service-management:terms:",
+    "owl": "http://www.w3.org/2002/07/owl#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#"
+  },
+  "@id": "urn:service-management:semantic-vocabulary:v1",
+  "@graph": [
+    {
+      "@id": "sm:caseSnapshot",
+      "@type": "owl:ObjectProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:requestSnapshot",
+      "@type": "owl:ObjectProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:planSnapshot",
+      "@type": "owl:ObjectProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:policySnapshot",
+      "@type": "owl:ObjectProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:manifestSnapshot",
+      "@type": "owl:ObjectProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:chronologicalPredecessor",
+      "@type": "owl:ObjectProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:recordSchema",
+      "@type": "owl:ObjectProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:profile",
+      "@type": "owl:ObjectProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:currentApprovedPlan",
+      "@type": "owl:ObjectProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:nativeApproval",
+      "@type": "owl:ObjectProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:carryForwardOutputs",
+      "@type": "owl:ObjectProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:assertion",
+      "@type": "owl:ObjectProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:binding",
+      "@type": "owl:DatatypeProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:record",
+      "@type": "owl:DatatypeProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:projection",
+      "@type": "owl:DatatypeProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:revisionMetadata",
+      "@type": "owl:DatatypeProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:content",
+      "@type": "owl:DatatypeProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:snapshot",
+      "@type": "owl:DatatypeProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    },
+    {
+      "@id": "sm:legacyPlan",
+      "@type": "owl:DatatypeProperty",
+      "rdfs:comment": "Service-owned operational/profile binding; does not introduce a domain class."
+    }
+  ]
+}

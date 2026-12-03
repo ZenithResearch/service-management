@@ -31,7 +31,11 @@ class ReadClient:
         if result["request_id"]!=action.request_id or result["operation"]!=action.operation or (action.expected_store is not None and result["store"]!=action.expected_store):
             raise ValueError("owner read response binding mismatch")
         data=result["data"]
-        if action.operation=="store.describe":
+        from .guarded_reads import OPERATIONS as GUARDED_READS
+        if action.operation in GUARDED_READS:
+            from .guarded_client import validate_guarded_read
+            validate_guarded_read(action,result)
+        elif action.operation=="store.describe":
             if data["service"]!="service-management" or any(data[k]!=result["store"][k] for k in ("store_id","dataset_epoch")):
                 raise ValueError("owner descriptor identity mismatch")
         elif action.operation=="case.inspect":
@@ -62,11 +66,15 @@ class ReadClient:
                     or data["next_sequence"]!=(sequences[-1] if sequences else action.payload["after_sequence"])):
                 raise ValueError("owner activity coverage or order mismatch")
         elif action.operation=="command.result.get":
-            original=Command.parse(canonical(action.payload["command"]).encode())
+            from .guarded_contracts import parse_command,GuardedCommand
+            original=parse_command(action.payload["command"])
             retained=data["result"]
             if (data["command_digest"]!=original.digest or retained["request_id"]!=original.request_id
                     or retained["operation"]!=original.operation):
                 raise ValueError("owner recovered a different command result")
+            if isinstance(original,GuardedCommand):
+                from .guarded_client import validate_result
+                validate_result(original,retained)
             target=retained["case"] if original.resource.kind=="Case" else retained["service_request"]
             if target is None or target["id"]!=original.resource.id:
                 raise ValueError("owner recovered a different command target")

@@ -149,26 +149,38 @@ class ZenithProjections:
         return self._local({"id": self.iri("cases", record.id), "type": ZN + "Case",
                             "requests": [self.iri("requests", record.service_request_id)]}, "Case")
 
-    def _revision(self, approval):
+    def _revision(self, approval, *, derivation_predecessor=None):
         self._validate(approval, revision_schema())
         creator = self.entity_iris.get(approval["author"])
         if creator is None:
             raise ValueError("The approval author needs an explicit Entity IRI mapping")
         revision = {"revisionNumber": approval["revision_number"], "createdBy": creator,
                     "createdAt": approval["created_at"], "changeReason": approval["reason"]}
-        if approval["prior_revision_id"] is not None:
-            revision["previousRevision"] = self.iri("case-plans", approval["prior_revision_id"])
+        if derivation_predecessor is not None:
+            predecessor = json.loads(canonical(derivation_predecessor))
+            self._shared(predecessor, "case-plan", "CasePlan")
+            if (approval["prior_revision_id"] is None
+                    or predecessor["id"] != self.iri("case-plans", approval["prior_revision_id"])
+                    or predecessor["case"] != self.iri("cases", approval["case_id"])
+                    or predecessor["revision"]["revisionNumber"] + 1 != approval["revision_number"]):
+                raise ValueError("Actual derivation needs the same Case and its exact immediate predecessor")
+            if predecessor["content"]["schema"] not in self.content_schemas:
+                raise ValueError("The predecessor content schema must be registered explicitly")
+            self._validate(predecessor["content"]["value"], {"$ref": predecessor["content"]["schema"]})
+            revision["previousRevision"] = predecessor["id"]
         return revision
 
-    def case_plan(self, approval, *, retained_content):
+    def case_plan(self, approval, *, retained_content, derivation_predecessor=None):
         """Export an immutable CasePlan using complete, explicitly typed content.
 
         retained_content binds the content's own evidence IRI and exact source
         Case/revision IDs. The configured content schema defines completeness.
         A pin, scope string or approval record alone cannot satisfy this input.
+        A chronological prior approval is not derivation: pass a validated full
+        derivation_predecessor only when actual information revision is known.
         """
         approval = json.loads(canonical(approval))
-        revision = self._revision(approval)
+        revision = self._revision(approval, derivation_predecessor=derivation_predecessor)
         content = json.loads(canonical(retained_content))
         self._local(content, "RetainedPlanContent")
         if content["caseId"] != approval["case_id"] or content["revisionId"] != approval["id"]:
@@ -199,16 +211,21 @@ class ZenithProjections:
             raise ValueError("The Case has no approved plan")
         return self._shared(result, "case-plan", "CasePlanSelection")
 
-    def supersession(self, previous, replacement, *, approval):
+    def supersession(self, previous, replacement, *, approval, derivation_predecessor=None):
         """Assert only a directly approved replacement, independently of runs."""
-        revision = self._revision(approval)
+        revision = self._revision(approval, derivation_predecessor=derivation_predecessor)
         self._shared(previous, "case-plan", "CasePlan")
         self._shared(replacement, "case-plan", "CasePlan")
+        actual_revision = dict(replacement["revision"])
+        if derivation_predecessor is None:
+            # Retained old projections remain readable. This relationship does not
+            # reassert their optional historical derivation metadata.
+            actual_revision.pop("previousRevision", None)
         if (previous["case"] != replacement["case"]
                 or replacement["case"] != self.iri("cases", approval["case_id"])
                 or replacement["id"] != self.iri("case-plans", approval["id"])
                 or previous["id"] != self.iri("case-plans", approval["prior_revision_id"])
-                or replacement["revision"] != revision
+                or actual_revision != revision
                 or replacement["revision"]["revisionNumber"] != previous["revision"]["revisionNumber"] + 1):
             raise ValueError("Supersession requires the same Case and its directly approved replacement")
         return self._shared(

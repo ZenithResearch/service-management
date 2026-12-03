@@ -42,8 +42,17 @@ class CompositionConfig:
     projection_pages: int = 4
     runtime_timeout: float = 5.0
     identity_mode: str = "legacy"
+    semantic_root: str | Path | None = None
+    runtime_store: dict | None = None
+    poll_replacements: bool = False
 
     def __post_init__(self):
+        if type(self.poll_replacements) is not bool:raise ValueError("explicit replacement worker flag required")
+        if self.semantic_root is not None and not Path(self.semantic_root).is_absolute():raise ValueError("absolute semantic object root required")
+        if self.runtime_store is not None:
+            from .runtime_port import runtime_owner_binding
+            runtime_owner_binding(self.runtime_store)
+            if not self.runtime_endpoint:raise ValueError("Runtime identity requires an endpoint")
         if self.identity_mode not in {"legacy", "required"}:
             raise ValueError("unknown owner identity mode")
         if self.environment not in {"production", "development", "test"}:
@@ -133,7 +142,7 @@ class BoundedWorker:
 
 
 class ApplicationComposition:
-    def __init__(self, config, *, inbound_verifier=None, read_verifier=None, runtime_authority: RuntimeAuthority | None = None):
+    def __init__(self, config, *, inbound_verifier=None, read_verifier=None, runtime_authority: RuntimeAuthority | None = None, replacement_authority=None):
         if not isinstance(config, CompositionConfig):
             raise TypeError("validated CompositionConfig required")
         self.config, self.stopped = config, threading.Event()
@@ -144,12 +153,22 @@ class ApplicationComposition:
         self.storage = SQLiteUnitOfWork(config.database,identity_mode=config.identity_mode)
         self.runtime = SDKRuntimeAdapter.connect(config.runtime_endpoint, authority=runtime_authority,
             environment=config.environment, local_dev_untrusted=config.local_dev_untrusted,
-            timeout=config.runtime_timeout, cancelled=self.stopped.is_set) if config.runtime_endpoint else UnavailableRuntime()
+            timeout=config.runtime_timeout, cancelled=self.stopped.is_set,expected_store=config.runtime_store) if config.runtime_endpoint else UnavailableRuntime()
         self.outbound_enabled = bool(config.runtime_endpoint and (config.local_dev_untrusted or runtime_authority is not None))
         self.projection = RuntimeProjection(config.projection_database) if config.projection_database is not None else None
         verifier = LocalDevUntrustedVerifier() if config.local_dev_untrusted else inbound_verifier
+        semantic=None
+        if config.semantic_root is not None:
+            from .semantic_repository import SemanticRepository
+            metadata=self.storage.identity.read()
+            semantic=SemanticRepository(config.semantic_root,metadata)
+            # Startup only validates the already-installed capability. Owner
+            # setup alone creates/migrates semantic tables or object directories.
+            self.storage.transact(lambda tx: tx._connection.execute('SELECT 1 FROM semantic_objects LIMIT 1').fetchall())
+        version=self.storage.transact(lambda tx:tx._connection.execute('PRAGMA user_version').fetchone()[0])
+        if version>=5 and semantic is None:raise ValueError('guarded dataset requires its semantic repository')
         self.service = Service(self.storage, verifier=verifier, environment=config.environment,
-            allow_local_dev_untrusted=config.local_dev_untrusted, runtime=self.runtime, projection=self.projection, read_verifier=read_verifier)
+            allow_local_dev_untrusted=config.local_dev_untrusted, runtime=self.runtime, projection=self.projection, read_verifier=read_verifier,semantic_repository=semantic)
         self.delivery = OutboxDelivery(self.storage, self.runtime)
         self._cursor, self._rebuild = "", None
         self._started, self.workers = False, {}
@@ -159,6 +178,15 @@ class ApplicationComposition:
             for name, action in (("outbox_delivery", self._deliver), ("runtime_projection", self._sync)):
                 self.workers[name] = BoundedWorker(name, action, interval=config.poll_interval,
                     max_backoff=config.max_backoff, stopped=self.stopped)
+        self._replacement_cursor=''
+        self.replacement_continuation=None
+        if config.poll_replacements:
+            if semantic is None or not self.outbound_enabled or config.runtime_store is None or replacement_authority is None:
+                raise ValueError('replacement polling requires explicit semantic, Runtime binding and current Service authority')
+            from .guarded_worker import ReplacementContinuation
+            self.replacement_continuation=ReplacementContinuation(self.service,replacement_authority)
+            self.workers['replacement_continuation']=BoundedWorker('replacement_continuation',self._replace,
+                interval=config.poll_interval,max_backoff=config.max_backoff,stopped=self.stopped)
         composition = self
         class ManagedIngress(CommandIngress):
             def readiness(self):
@@ -198,6 +226,17 @@ class ApplicationComposition:
         state = "blocked" if counts["failed"] else "retrying" if code else "healthy"
         return {"state": state, "last_error": code or ("runtime_rejected" if counts["failed"] else None), "failure_origin": "runtime" if code or counts["failed"] else None, **counts}
 
+    def _replace(self):
+        rows=self.replacement_continuation.pending(after=self._replacement_cursor,limit=self.config.batch_size)
+        error=None
+        for value in rows:
+            if self.stopped.is_set():break
+            result=self.replacement_continuation.reconcile(value['intent_id'])
+            self._replacement_cursor=value['intent_id']
+            if result['replacement_intent']['uncertain']:error='unknown_outcome'
+        if not rows:self._replacement_cursor=''
+        return {'state':'retrying' if error else 'healthy','last_error':error}
+
     def _sync(self):
         health = self.projection.health()
         if health["freshness"] == "gap" and self._rebuild is None:
@@ -231,6 +270,6 @@ class ApplicationComposition:
         return {"service": "service-management", "ready": bool(ready and not self.stopped.is_set()), "checks": checks}
 
 
-def build_application(config: CompositionConfig, *, inbound_verifier=None, read_verifier=None, runtime_authority: RuntimeAuthority | None = None) -> ApplicationComposition:
+def build_application(config: CompositionConfig, *, inbound_verifier=None, read_verifier=None, runtime_authority: RuntimeAuthority | None = None, replacement_authority=None) -> ApplicationComposition:
     """Trusted factory; the CLI cannot invent or select an outbound native signer."""
-    return ApplicationComposition(config, inbound_verifier=inbound_verifier, read_verifier=read_verifier, runtime_authority=runtime_authority)
+    return ApplicationComposition(config, inbound_verifier=inbound_verifier, read_verifier=read_verifier, runtime_authority=runtime_authority,replacement_authority=replacement_authority)

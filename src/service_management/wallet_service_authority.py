@@ -179,7 +179,7 @@ class CastaliaWalletRuntimeAuthority(CastaliaWalletServiceAuthority):
         try:
             raw = canonical(request).encode("utf-8")
             schema = request.get("schema") if isinstance(request, dict) else None
-            mode = "issue" if schema == "runtime.command.v1" else "query" if schema == "runtime.query.v1" else None
+            mode = "issue" if schema in {"runtime.command.v1","owner.runtime-command.v1"} else "query" if schema in {"runtime.query.v1","owner.runtime-query.v1","owner.store-query.v1"} else None
             if mode is None:
                 raise ServiceError("invalid_command")
             return self._invoke_runtime(mode, raw)
@@ -190,7 +190,7 @@ class CastaliaWalletRuntimeAuthority(CastaliaWalletServiceAuthority):
 
     def resume(self, request: dict) -> bytes:
         try:
-            if not isinstance(request, dict) or request.get("schema") != "runtime.command.v1":
+            if not isinstance(request, dict) or request.get("schema") not in {"runtime.command.v1","owner.runtime-command.v1"}:
                 raise ServiceError("invalid_command")
             return self._invoke_runtime("resume", canonical(request).encode("utf-8"))
         except ServiceError as error:

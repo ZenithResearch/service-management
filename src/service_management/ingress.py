@@ -13,6 +13,9 @@ class CommandIngress:
         # Native secS evidence is verified by the application-owned receiver port.
         return self._service.execute(command_bytes, authority_evidence)
 
+    def submit_v2(self, command_bytes: bytes, *, authority_evidence: bytes | None = None) -> dict:
+        return self._service.execute_v2(command_bytes,authority_evidence)
+
     def query(self, query_bytes: bytes, *, authority_evidence: bytes | None = None) -> dict:
         return self._service.query(query_bytes, authority_evidence)
 

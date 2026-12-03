@@ -1,0 +1,173 @@
+# Guarded Service decisions
+
+The owner explicitly enables schema 5 semantic storage and policy lanes. Normal
+startup, `/ready`, navigation and reads never migrate saved data. The previous
+schema-4 binary rejects schema 5 on every identified transaction; a newer binary
+without the configured semantic repository cannot read or mutate canonical rows.
+No rollback path silently re-enables v1 mutations on guarded Cases.
+
+## Owner setup
+
+Use `service-management-guarded-setup` with a private, reviewed policy file:
+
+1. `--database DATABASE --objects OBJECTS setup-plan --plan PLAN --policy POLICY`
+   writes a private source-bound plan and consistent SQLite backup. Existing
+   Request/Case IRIs must already have exact owner identity mappings. The plan
+   pins the consuming profile and full policy content.
+2. Review the plan and its named backup, quiesce incompatible writers, then run
+   the same prefix with `setup-apply --plan PLAN`. `setup-recover` recovers that
+   exact plan. Files are durable before SQL references; an interrupted attempt
+   can leave unreferenced immutable files but no committed dangling references.
+   Exact committed setup retry returns the original result.
+3. Start the compatible Service using `--semantic-root OBJECTS`. This validates
+   existing storage and creates no semantic schema or object directory.
+4. Prepare `policy-plan --plan ACTIVATION --policy-ref REF --case CASE_ID` for
+   explicitly selected existing Cases. New Cases default to `guarded_v2`; an
+   owner may initially choose `legacy_v1`. Review, then `policy-apply --plan
+   ACTIVATION`. A guarded deployment/Case cannot be downgraded. The activation
+   binds current source versions and recomputes exact original outbox inventory.
+   It retains old command/result bytes and audits the admission separately.
+
+Policy membership maps verified native subjects to `zn:Entity`, `zn:Person` or
+`zn:Agent`. These mappings do not grant native authority. Review requirements
+retain exact SOP/directory evidence and admitted resolved Entity membership;
+Matrix, human and machine adapters can carry the same logical review.
+
+## Public owner protocol
+
+`POST /v2/commands` accepts closed `service.command.v2`; the canonical contract is
+`contracts/service.command.v2.schema.json`, with installed factories in
+`service_management.guarded_schema` and `GuardedClient`. New native names are
+`service.<operation>.v2`, all scoped to `cases/<case_id>` and default denied.
+There is no public policy-selection or owner-migration command.
+
+The owner verifies current authority **before** exact command-result lookup.
+The v1 command/result schemas and successful retry bytes remain unchanged.
+`service.query.v2` result recovery additionally accepts an exact retained v2
+command, requiring the original subject and current operation recovery scope.
+A Case result contains its native Case, a minimal source Request reference and
+exact immutable semantic revisions; it does not grant full source-detail reads.
+Those require the separate `request.inspect` authority.
+
+`case.source.publish`, `case.plan.manifest.prepare`,
+`case.plan.proposal.publish` and `case.review.record` are inert. Public source
+publication cannot masquerade as a policy, review, decision or owner outcome.
+Proposal content must point to this Case/Request and case-scoped source artifacts.
+The owner builds reviewer identity and command digests from the native verifier.
+
+`case.plan.approve-and-release` validates the complete immutable plan proposal,
+current Case/Request/policy, reviews, compiled Runtime manifest and a configured
+Runtime store/epoch/activation. It atomically publishes the decision/CasePlan,
+selects it and retains one exact owner-bound handoff outbox. It requires no second
+Start action. Clearing a pointer cannot erase its original release/history slot.
+The v1 handoff shape/source is preserved; the guarded event ID includes the
+persistent Service store and dataset epoch to prevent equal local-ID collisions.
+
+## Replacement and recovery
+
+`case.plan.replacement.prepare` retains one conditional business decision and
+exact cancellation/retirement envelopes **before** provider effects. Supported
+dispositions are `after_terminal`, `cancel_then_replace`, and
+`retire_unadmitted`. `replacement.advance` rechecks current native authority,
+source versions, policy, original selection and remaining decision lifetime.
+
+A known-run replacement requires terminal canonical run state plus complete
+all-Attempt/all-effect settlement for the exact Runtime dataset. Unknown or
+still-dispatched provider effects block replacement and closure. Carry-forward
+is explicit: exact run/step/Attempt/fence/output/receipt, digest, source pin,
+output type, target type and declared target value must match retained evidence.
+Every historical Case release is included in the barrier, not merely the current
+selection. Retirement is a durable Runtime tombstone serialized with admission;
+a late delivery/error cannot reactivate its source event.
+
+Cancellation version conflict never silently rebases. Explicit
+`replacement.reauthorize` records a new business decision and canonical run
+readback while retaining original command/decision history. `abandon` ends the
+local conditional intent and never claims to reverse provider effects. Expiry,
+blocked effects, uncertainty, original run outcome and new release outcome remain
+independent states.
+
+A crash retains the exact pending advance identity and provider envelope. Retry
+uses them under current authority; it cannot allocate another cancellation or
+release. An optional trusted `ReplacementContinuation` and bounded composition
+worker can advance an already-approved decision. It requires explicit current
+Service authority and configured Runtime authority; it is disabled by default.
+It is not a scheduler or business approver and cannot invent an SOP.
+
+`case.release.reconcile` uses authenticated Runtime `handoff.inspect` for an exact
+retained event/digest. A positive admission observation is separate from the
+original transport receipt. A `not_admitted` observation is **not** retirement or
+proof that an uncertain mutation never committed. A legacy pending handoff with
+no stored original Runtime identity stays blocked until exact owner evidence is
+available; labels and endpoint strings cannot establish that association.
+
+Manual closure of an open unplanned Case is valid with actual resolution and
+required acceptance evidence. No CasePlan, process pin or execution is invented.
+All prior executions still require complete settlement or retained retirement.
+
+Mutation receiving admission is atomically bound to the logical Runtime
+`store_id` and `dataset_epoch`. Activation is a separately pinned physical and
+transport observation, not an atomic signed receiving condition. A valid move
+during dispatch can commit on the same dataset before its changed activation
+causes an uncertain result. The adapter blocks further use until explicit
+reconciliation/rebinding; it never silently adopts the new activation or rewrites
+the old receipt. A stronger zero-mutation-after-activation-change guarantee would
+require a distinct signed receiving precondition.
+
+Cancellation and retirement adapters advertise `supports_guarded_dispatch` and
+invoke the provided source `before_dispatch` gate after potentially blocking
+native evidence acquisition. That final gate rechecks current Service authority,
+source/policy/selection and the remaining conditional decision window before the
+provider mutation is sent. Missing adapter support remains unsupported.
+
+## Qualification boundary
+
+All qualification uses disposable files and test authorities. Installation,
+production native descriptor/admission qualification, live Matrix dispatch and
+live execution are separate gates. This implementation applies no grants,
+migrations or production effects and does not touch Devgraph.
+
+## Explicit guarded reads
+
+The existing `case.inspect` payload and permission are unchanged. The following
+separate `service.query.v2` operations require explicit current native read
+permission and registered Case visibility:
+
+| Operation | Payload | Result purpose |
+| --- | --- | --- |
+| `case.handling.inspect` | `{}` | One current native Case/source header, exact semantic refs, applicable policy summary, selected plan/release, active/latest conditional intent. |
+| `case.object.read` | `{ref}` | Exact scoped JSON-LD bytes, consuming profile/type/pins and hash; source Request history and the deployment policy's native-subject map are excluded. |
+| `case.plan.inspect` | `{plan_id}` | Exact native revision plus full CasePlan Ref, or an honest legacy-only marker. |
+| `case.release.inspect` | `{release_id}` | Immutable release, separate delivery state and verified retirement status. |
+| `case.replacement.inspect` | `{intent_id}` | Conditional intent plus separate cancellation/retirement/settlement statuses, explicitly labeled retained provider observations. |
+
+Each response binds `case_id` and the current full `owner_observation`. Typed
+client checks reject changed targets, object bytes, schema/profile pins and
+reference roles. The owner validates the full semantic/native relationship in its
+transaction; a hash or matching identifier alone is not semantic validation.
+Plan snapshots and native/carry evidence receive explicit Case association.
+Shared policy snapshots can support multiple Cases without admitting unrelated
+artifacts. Full source Request reads retain their independent R2 permission.
+
+A trusted composition that has already checked a private binding should pass its
+exact `StoreMetadata` to `SQLiteUnitOfWork(..., identity_mode='required',
+expected_metadata=...)`. This rejects a move between the binding check and
+constructor startup instead of silently pinning the new activation. Metadata is
+then pinned again inside every transaction.
+
+## Cross-producer namespace identity
+
+Before enabling new Hub intake writes, trusted owner setup calls
+`register_namespace(storage, namespace_id, request_prefix,
+request_iri_base=..., case_iri_base=...)` with the established Hub publication
+bases. Both bases are captured immutably. Native insert triggers allocate each
+new Request and its converted Case using that persisted policy; the semantic
+publisher uses those same authoritative assignments. Native-only stores retain
+their existing default namespace. Repeated registration without new bases
+preserves the captured policy rather than resetting it.
+
+A late custom policy cannot rename already assigned aggregates. Existing unknown
+historical rows receive no guessed identity or namespace visibility. Register the
+policy in the explicit setup/migration before the first receiver message, retain
+the original saved legacy alias, and never recompute it from a moved filesystem
+path. Move and restore retain the persisted bases and all existing IRIs.

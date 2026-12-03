@@ -14,8 +14,6 @@ class ReadContractTests(unittest.TestCase):
     def test_exported_schema_matches_owner_published_schema(self):
         for factory,file in ((query_v2_schema,'service.query.v2.schema.json'),(query_result_v2_schema,'service.query-result.v2.schema.json'),(owner_query_schema,'owner.store-query.v1.schema.json'),(owner_info_schema,'owner.store-info.v1.schema.json')):
             expected=json.loads((ROOT/'contracts'/file).read_text())
-            if file=='service.query.v2.schema.json':
-                expected['allOf'][-1]['then']['properties']['payload']['properties']['command']=json.loads((ROOT/'contracts/service.command.v1.schema.json').read_text())
             self.assertEqual(expected,factory())
 
     def test_owner_query_and_v2_use_separate_native_operations(self):

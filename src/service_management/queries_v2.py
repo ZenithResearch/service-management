@@ -13,7 +13,9 @@ from .contracts import Command, Resource, canonical, identifier, load_json
 from .errors import ServiceError
 from .store_identity import StoreMetadata, metadata_from, _uuid
 
+GUARDED_READ_OPERATIONS=frozenset({"case.handling.inspect","case.object.read","case.plan.inspect","case.release.inspect","case.replacement.inspect"})
 QUERY_RESOURCES = {"store.describe": "Store", "case.list": "CaseCollection", "case.inspect": "Case", "case.activity": "Case", "request.inspect": "ServiceRequest", "command.result.get": None}
+QUERY_RESOURCES.update({op:"Case" for op in GUARDED_READ_OPERATIONS})
 READ_OPERATIONS = frozenset(QUERY_RESOURCES)
 
 
@@ -63,9 +65,17 @@ class QueryV2:
         elif op == "case.activity":
             if set(p) != {"limit", "after_sequence"} or type(p["limit"]) is not int or not 1 <= p["limit"] <= 100 or type(p["after_sequence"]) is not int or p["after_sequence"] < 0:
                 raise ServiceError("invalid_command")
+        elif op=="case.object.read":
+            from .guarded_contracts import ref_shape
+            if set(p)!={"ref"}:raise ServiceError("invalid_command")
+            ref_shape(p["ref"])
+        elif op in {"case.plan.inspect","case.release.inspect","case.replacement.inspect"}:
+            key={"case.plan.inspect":"plan_id","case.release.inspect":"release_id","case.replacement.inspect":"intent_id"}[op]
+            if set(p)!={key} or not identifier(p[key]):raise ServiceError("invalid_command")
         elif op == "command.result.get":
             if set(p) != {"command"}: raise ServiceError("invalid_command")
-            command = Command.parse(canonical(p["command"]).encode())
+            from .guarded_contracts import parse_command
+            command = parse_command(p["command"])
             if command.resource != Resource(**r): raise ServiceError("invalid_command")
         elif p != {}: raise ServiceError("invalid_command")
         return cls(v["request_id"], op, Resource(**r), canonical(expected), canonical(p))
@@ -82,7 +92,9 @@ class ReadScope:
     dataset_epoch: str | None = None
 
     def __post_init__(self):
-        from .contracts import OPERATIONS
+        from .contracts import OPERATIONS as LEGACY_OPERATIONS
+        from .guarded_contracts import OPERATIONS as GUARDED_OPERATIONS
+        OPERATIONS=frozenset(LEGACY_OPERATIONS) | GUARDED_OPERATIONS
         if (not identifier(self.authority_epoch) or type(self.namespace_ids) is not tuple
                 or len(self.namespace_ids) > 64 or len(set(self.namespace_ids)) != len(self.namespace_ids)
                 or any(not identifier(n) for n in self.namespace_ids) or type(self.store_wide) is not bool
@@ -115,6 +127,59 @@ class ScopedReadVerifier:
             raise ServiceError("forbidden") from None
 
 
+_NAMESPACE_IRI_DDL=(
+    "CREATE TABLE owner_namespace_iris(namespace_id TEXT PRIMARY KEY REFERENCES owner_visibility_namespaces(namespace_id),request_iri_base TEXT NOT NULL,case_iri_base TEXT NOT NULL)",
+    "CREATE TRIGGER owner_namespace_iris_update BEFORE UPDATE ON owner_namespace_iris BEGIN SELECT RAISE(ABORT,'immutable_record'); END",
+    "CREATE TRIGGER owner_namespace_iris_delete BEFORE DELETE ON owner_namespace_iris BEGIN SELECT RAISE(ABORT,'immutable_record'); END",
+)
+_NAMESPACE_IRI_TRIGGERS = {
+    'request_insert': ('AFTER INSERT ON service_requests', """
+          INSERT INTO owner_iri_assignments SELECT 'ServiceRequest',NEW.id,coalesce((SELECT p.request_iri_base FROM owner_namespace_iris p JOIN owner_visibility_namespaces n USING(namespace_id) WHERE substr(NEW.id,1,length(n.prefix))=n.prefix),json_extract(metadata_json,'$.iri_namespace')||'requests:')||NEW.id FROM owner_store_metadata;
+          INSERT INTO owner_request_visibility SELECT NEW.id,namespace_id FROM owner_visibility_namespaces WHERE substr(NEW.id,1,length(prefix))=prefix;
+          UPDATE owner_visibility_namespaces SET revision=revision+1 WHERE namespace_id IN (SELECT namespace_id FROM owner_request_visibility WHERE request_id=NEW.id);
+          UPDATE owner_read_state SET revision=revision+1;
+        """),
+    'case_insert': ('AFTER INSERT ON cases', """
+          INSERT INTO owner_iri_assignments SELECT 'Case',NEW.id,coalesce((SELECT p.case_iri_base FROM owner_namespace_iris p JOIN owner_request_visibility v USING(namespace_id) WHERE v.request_id=NEW.service_request_id),json_extract(metadata_json,'$.iri_namespace')||'cases:')||NEW.id FROM owner_store_metadata;
+          INSERT INTO owner_case_directory VALUES(NEW.id,NEW.service_request_id,json_extract(NEW.data_json,'$.created_at'),json_extract(NEW.data_json,'$.updated_at'),NEW.state,(SELECT namespace_id FROM owner_request_visibility WHERE request_id=NEW.service_request_id));
+          UPDATE owner_visibility_namespaces SET revision=revision+1 WHERE namespace_id IN (SELECT namespace_id FROM owner_case_directory WHERE case_id=NEW.id);
+          UPDATE owner_read_state SET revision=revision+1;
+        """),
+}
+
+
+def _ensure_namespace_iris(c):
+    # Explicit trusted registration upgrades old directory metadata atomically.
+    # Query/read paths never invoke this setup action.
+    if c.execute("SELECT 1 FROM sqlite_schema WHERE name='owner_namespace_iris'").fetchone():return
+    for statement in _NAMESPACE_IRI_DDL:c.execute(statement)
+    for name,(event,body) in _NAMESPACE_IRI_TRIGGERS.items():
+        c.execute('DROP TRIGGER owner_'+name)
+        c.execute('CREATE TRIGGER owner_'+name+' '+event+' BEGIN '+body+' END')
+
+
+def _register_iri_policy(c,namespace_id,request_prefix,request_iri_base,case_iri_base):
+    from .store_identity import _iri
+    supplied=request_iri_base is not None
+    if (supplied!=(case_iri_base is not None) or supplied and any(not _iri(base) or len(base)>3968 for base in (request_iri_base,case_iri_base))):
+        raise ValueError('invalid trusted namespace IRI policy')
+    existing=c.execute('SELECT request_iri_base,case_iri_base FROM owner_namespace_iris WHERE namespace_id=?',(namespace_id,)).fetchone()
+    if existing:
+        if supplied and existing!=(request_iri_base,case_iri_base):raise ServiceError('resource_conflict')
+        return
+    if supplied:
+        # A late policy may preserve assigned historical aliases, but cannot
+        # rename a post-cutover aggregate or create a second producer identity.
+        for id,iri in c.execute("SELECT r.id,a.iri FROM service_requests r JOIN owner_iri_assignments a ON a.kind='ServiceRequest' AND a.id=r.id WHERE substr(r.id,1,?)=?",(len(request_prefix),request_prefix)):
+            if iri!=request_iri_base+id:raise ServiceError('resource_conflict')
+        for id,iri in c.execute("SELECT k.id,a.iri FROM cases k JOIN service_requests r ON r.id=k.service_request_id JOIN owner_iri_assignments a ON a.kind='Case' AND a.id=k.id WHERE substr(r.id,1,?)=?",(len(request_prefix),request_prefix)):
+            if iri!=case_iri_base+id:raise ServiceError('resource_conflict')
+    else:
+        metadata=metadata_from(c)
+        request_iri_base=metadata.iri_namespace+'requests:';case_iri_base=metadata.iri_namespace+'cases:'
+    c.execute('INSERT INTO owner_namespace_iris VALUES(?,?,?)',(namespace_id,request_iri_base,case_iri_base))
+
+
 def install_directory(connection):
     """Explicit setup scan. Values retain committed domain timestamps and IRIs."""
     if metadata_from(connection) is None: raise ServiceError("store_identity_migration_required")
@@ -131,6 +196,7 @@ def install_directory(connection):
         "INSERT INTO owner_case_directory SELECT id,service_request_id,json_extract(data_json,'$.created_at'),json_extract(data_json,'$.updated_at'),state,NULL FROM cases",
     ]
     for statement in statements: connection.execute(statement)
+    for statement in _NAMESPACE_IRI_DDL:connection.execute(statement)
     connection.execute("INSERT INTO owner_read_state VALUES(1,0,?)", (os.urandom(32).hex(),))
     # Ownership assignment is an insert-time policy. Existing unknown rows never
     # acquire guessed IRIs; only the explicit private migration map assigns them.
@@ -140,22 +206,12 @@ def install_directory(connection):
           UPDATE owner_visibility_namespaces SET revision=revision+1 WHERE namespace_id IN (SELECT namespace_id FROM owner_case_directory WHERE case_id=NEW.resource_id);
           UPDATE owner_read_state SET revision=revision+1;
         """),
-        ("request_insert", "AFTER INSERT ON service_requests", """
-          INSERT INTO owner_iri_assignments SELECT 'ServiceRequest',NEW.id,json_extract(metadata_json,'$.iri_namespace')||'requests:'||NEW.id FROM owner_store_metadata;
-          INSERT INTO owner_request_visibility SELECT NEW.id,namespace_id FROM owner_visibility_namespaces WHERE substr(NEW.id,1,length(prefix))=prefix;
-          UPDATE owner_visibility_namespaces SET revision=revision+1 WHERE namespace_id IN (SELECT namespace_id FROM owner_request_visibility WHERE request_id=NEW.id);
-          UPDATE owner_read_state SET revision=revision+1;
-        """),
+        ("request_insert", *_NAMESPACE_IRI_TRIGGERS["request_insert"]),
         ("request_update", "AFTER UPDATE ON service_requests", """
           UPDATE owner_visibility_namespaces SET revision=revision+1 WHERE namespace_id IN (SELECT namespace_id FROM owner_request_visibility WHERE request_id=NEW.id);
           UPDATE owner_read_state SET revision=revision+1;
         """),
-        ("case_insert", "AFTER INSERT ON cases", """
-          INSERT INTO owner_iri_assignments SELECT 'Case',NEW.id,json_extract(metadata_json,'$.iri_namespace')||'cases:'||NEW.id FROM owner_store_metadata;
-          INSERT INTO owner_case_directory VALUES(NEW.id,NEW.service_request_id,json_extract(NEW.data_json,'$.created_at'),json_extract(NEW.data_json,'$.updated_at'),NEW.state,(SELECT namespace_id FROM owner_request_visibility WHERE request_id=NEW.service_request_id));
-          UPDATE owner_visibility_namespaces SET revision=revision+1 WHERE namespace_id IN (SELECT namespace_id FROM owner_case_directory WHERE case_id=NEW.id);
-          UPDATE owner_read_state SET revision=revision+1;
-        """),
+        ("case_insert", *_NAMESPACE_IRI_TRIGGERS["case_insert"]),
         ("case_update", "AFTER UPDATE ON cases", """
           UPDATE owner_case_directory SET updated_at=json_extract(NEW.data_json,'$.updated_at'),state=NEW.state WHERE case_id=NEW.id;
           UPDATE owner_visibility_namespaces SET revision=revision+1 WHERE namespace_id IN (SELECT namespace_id FROM owner_case_directory WHERE case_id=NEW.id);
@@ -172,20 +228,23 @@ def install_directory(connection):
         connection.execute("CREATE TRIGGER owner_" + name + " " + event + " BEGIN " + body + " END")
 
 
-def register_namespace(storage, namespace_id, request_prefix):
+def register_namespace(storage, namespace_id, request_prefix, *, request_iri_base=None, case_iri_base=None):
     """Owner-local projection registration, not a grant or public query option."""
     if not identifier(namespace_id) or not isinstance(request_prefix, str) or not 1 <= len(request_prefix) <= 128 or not identifier(request_prefix):
         raise ValueError("invalid trusted namespace registration")
     def register(tx):
         c = tx._connection
         install_directory(c)
+        _ensure_namespace_iris(c)
         prior = c.execute("SELECT prefix FROM owner_visibility_namespaces WHERE namespace_id=?", (namespace_id,)).fetchone()
         if prior:
             if prior[0] != request_prefix: raise ServiceError("resource_conflict")
+            _register_iri_policy(c,namespace_id,request_prefix,request_iri_base,case_iri_base)
             return
         for (prefix,) in c.execute("SELECT prefix FROM owner_visibility_namespaces"):
             if prefix.startswith(request_prefix) or request_prefix.startswith(prefix): raise ServiceError("resource_conflict")
         c.execute("INSERT INTO owner_visibility_namespaces VALUES(?,?,0)", (namespace_id, request_prefix))
+        _register_iri_policy(c,namespace_id,request_prefix,request_iri_base,case_iri_base)
         c.execute("INSERT INTO owner_request_visibility SELECT r.id,? FROM service_requests r JOIN owner_iri_assignments a ON a.kind='ServiceRequest' AND a.id=r.id WHERE substr(r.id,1,?)=?", (namespace_id,len(request_prefix),request_prefix))
         c.execute("UPDATE owner_case_directory SET namespace_id=? WHERE request_id IN (SELECT request_id FROM owner_request_visibility WHERE namespace_id=?) AND case_id IN (SELECT id FROM owner_iri_assignments WHERE kind='Case')", (namespace_id,namespace_id))
     storage.transact(register)
@@ -261,8 +320,12 @@ class CaseReads:
         key,revision=self._context(c,scope)
         if q.operation=="case.list": return self._list(tx,q,v,meta,now,key,revision)
         self._visible(c,q.resource.kind,q.resource.id,scope)
+        if q.operation in GUARDED_READ_OPERATIONS:
+            from .guarded_reads import execute
+            return execute(self.service,tx,q,meta,now)
         if q.operation=="command.result.get":
-            command=Command.parse(canonical(q.payload["command"]).encode())
+            from .guarded_contracts import parse_command
+            command=parse_command(q.payload["command"])
             if command.operation not in scope.recover_operations: raise ServiceError("forbidden")
             prior=tx.find_result(v.call.subject,command.request_id)
             if prior is None: raise ServiceError("not_found")

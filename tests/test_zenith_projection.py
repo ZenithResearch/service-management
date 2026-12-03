@@ -205,7 +205,7 @@ class ZenithProjectionTests(unittest.TestCase):
         supersession = self.adapter.supersession(first, second, approval=replacement["plan_revision"])
         self.assertEqual(supersession["olderVersion"], first["id"])
         self.assertEqual(supersession["replacementVersion"], second["id"])
-        self.assertEqual(second["revision"]["previousRevision"], first["id"])
+        self.assertNotIn("previousRevision", second["revision"])
         self.assertEqual(self.fixture.runtime.runs[run_id]["state"], "pending")
         self.assertEqual(first, self.adapter.case_plan(result["plan_revision"],
                                                      retained_content=self.content()))
@@ -217,6 +217,41 @@ class ZenithProjectionTests(unittest.TestCase):
         tampered["revision"]["createdBy"] = "urn:example:person:other"
         with self.assertRaises(ValueError):
             self.adapter.supersession(first, tampered, approval=replacement["plan_revision"])
+
+
+    def test_chronological_approval_does_not_assert_actual_derivation(self):
+        result = self.fixture.approve()
+        first = self.adapter.case_plan(result["plan_revision"], retained_content=self.content())
+        self.fixture.delivery.reconcile(result["handoff"]["event_id"])
+        handoff = self.fixture.store.transact(lambda tx: tx.get_handoff(result["handoff"]["event_id"]))
+        replacement = self.fixture.service.execute(self.fixture.revised(handoff["run_id"], self.fixture.pin))
+        second = self.adapter.case_plan(replacement["plan_revision"], retained_content=self.content("revision-2"))
+        self.assertNotIn("previousRevision", second["revision"])
+        actual = self.adapter.case_plan(replacement["plan_revision"], retained_content=self.content("revision-2"), derivation_predecessor=first)
+        self.assertEqual(actual["revision"]["previousRevision"], first["id"])
+        self.assertEqual(self.adapter.supersession(first, actual, approval=replacement["plan_revision"], derivation_predecessor=first)["olderVersion"], first["id"])
+        for change in [{"case": "urn:example:other-case"}, {"id": "urn:example:other-plan"}, {"content": {"schema": "urn:unknown:content", "value": {"text": "not a registered complete snapshot"}}}]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.adapter.case_plan(replacement["plan_revision"], retained_content=self.content("revision-2"), derivation_predecessor={**first, **change})
+
+    def test_retained_old_projection_bytes_and_optional_predecessor_remain_readable(self):
+        result = self.fixture.approve()
+        first = self.adapter.case_plan(result["plan_revision"], retained_content=self.content())
+        self.fixture.delivery.reconcile(result["handoff"]["event_id"])
+        handoff = self.fixture.store.transact(lambda tx: tx.get_handoff(result["handoff"]["event_id"]))
+        replacement = self.fixture.service.execute(self.fixture.revised(handoff["run_id"], self.fixture.pin))
+        stored = self.adapter.case_plan(replacement["plan_revision"], retained_content=self.content("revision-2"))
+        stored["revision"]["previousRevision"] = first["id"]  # Fixture emitted by the older helper.
+        import json
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "old-plan.jsonld"
+            original = json.dumps(stored, ensure_ascii=False, indent=2).encode()
+            path.write_bytes(original)
+            self.assertEqual(self.adapter.plan_selection(replacement["case"], stored)["currentApprovedPlan"], stored["id"])
+            self.assertEqual(self.adapter.supersession(first, stored, approval=replacement["plan_revision"])["replacementVersion"], stored["id"])
+            fresh = self.adapter.case_plan(replacement["plan_revision"], retained_content=self.content("revision-2"))
+            self.assertNotIn("previousRevision", fresh["revision"])
+            self.assertEqual(path.read_bytes(), original)
 
     def test_legacy_reopen_idempotent_replay_and_app_handoff_bytes_are_unchanged(self):
         result = self.fixture.approve()

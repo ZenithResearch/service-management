@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:service-management:recipient-directory:v1",
+  "type": "object",
+  "properties": {
+    "directory_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+    },
+    "source_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:service-management:object-ref:v1"
+      },
+      "minItems": 0,
+      "maxItems": 128
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "iri": {
+            "type": "string",
+            "format": "iri",
+            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+          },
+          "type": {
+            "enum": [
+              "zn:Entity",
+              "zn:Person",
+              "zn:Agent"
+            ]
+          }
+        },
+        "required": [
+          "iri",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 500
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "iri": {
+                  "type": "string",
+                  "format": "iri",
+                  "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                },
+                "type": {
+                  "enum": [
+                    "zn:Entity",
+                    "zn:Person",
+                    "zn:Agent"
+                  ]
+                }
+              },
+              "required": [
+                "iri",
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 128
+          }
+        },
+        "required": [
+          "role_id",
+          "entities"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 500
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "route_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "transport": {
+            "enum": [
+              "matrix",
+              "local-subagent"
+            ]
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "iri": {
+                    "type": "string",
+                    "format": "iri",
+                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                  },
+                  "type": {
+                    "enum": [
+                      "zn:Entity",
+                      "zn:Person",
+                      "zn:Agent"
+                    ]
+                  }
+                },
+                "required": [
+                  "iri",
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destination": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "response_schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "iri",
+                "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "id",
+              "sha256"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "route_id",
+          "transport",
+          "recipient",
+          "role_id",
+          "destination",
+          "response_schema"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 500
+    }
+  },
+  "required": [
+    "directory_id",
+    "source_refs",
+    "entities",
+    "roles",
+    "routes"
+  ],
+  "additionalProperties": false
+}

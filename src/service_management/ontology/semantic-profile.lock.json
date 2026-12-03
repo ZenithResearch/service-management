@@ -1,0 +1,79 @@
+{
+  "schema": "service.semantic-profile-lock.v1",
+  "profile_id": "urn:service-management:semantic-profile:v1",
+  "normalized_bundle_digest": "b1c55be54239e91eeff2548a21025985ae384632bd2037436189e0e0e74d16f9",
+  "normalized_lock_sha256": "5c57db3cf6069c6091820ed934dc4cbfdfdebae9e4c36a0b4b34fc6f34a633a7",
+  "local_projection_sha256": "390119bb504653827bb0e3eca25163921a56fc92f977dd3a90876eab833ebab3",
+  "files": [
+    {
+      "path": "case-handling-plan.v1.schema.json",
+      "id": "urn:service-management:case-handling-plan:v1",
+      "sha256": "7c6269d7dee817b853908f9c0b47a0e7ce4a7b043e5aa210ff558de2a7700a29"
+    },
+    {
+      "path": "guarded-policy.v1.schema.json",
+      "id": "urn:service-management:guarded-policy:v1",
+      "sha256": "84442cdb412a6c35647cf806166baba298ad1edd6f38c30ad60e0db0ab07ca0b"
+    },
+    {
+      "path": "handling-decision.v1.schema.json",
+      "id": "urn:service-management:handling-decision:v1",
+      "sha256": "68c20a155621a19f07e26df5ff894b13a41645228c737654ecacd86be624ba40"
+    },
+    {
+      "path": "handling-review.v1.schema.json",
+      "id": "urn:service-management:handling-review:v1",
+      "sha256": "898d2279fcd9609ca5dc2db6e86d9c1a2812001102cab16df867e60af0dda02a"
+    },
+    {
+      "path": "native-case-record.v1.schema.json",
+      "id": "urn:service-management:native-case-record:v1",
+      "sha256": "6b2153abd890f9464e1bbc014aa94d98352b0f0b0d4dbe02bd6d98b8fd0a3320"
+    },
+    {
+      "path": "native-request-record.v1.schema.json",
+      "id": "urn:service-management:native-request-record:v1",
+      "sha256": "61ca1288c9a8934656fc97ee42af3a2cf3e5dc813d07b2e39dd1e0f922bb0eb1"
+    },
+    {
+      "path": "recipient-directory.v1.schema.json",
+      "id": "urn:service-management:recipient-directory:v1",
+      "sha256": "5913d2a5b38a282d5a225f050609d8736e9fc57e77c3ed6df8cca37b5c6b8627"
+    },
+    {
+      "path": "semantic-context.v1.jsonld",
+      "id": "urn:service-management:semantic-context:v1",
+      "sha256": "4fd7594a168e48099b2cf70c858d3b6ba5ec179630a673b9e94851fc8766bfe2"
+    },
+    {
+      "path": "semantic-document.v1.schema.json",
+      "id": "urn:service-management:semantic-document:v1",
+      "sha256": "2e439d29ddd5cf7efd88face4428500b94e08dac3a4772bbe82c8221a3c7b746"
+    },
+    {
+      "path": "semantic-vocabulary.v1.jsonld",
+      "id": "urn:service-management:semantic-vocabulary:v1",
+      "sha256": "be9a4eaab201e11cdc5b2f6ffca373fd4a1f6600aeb328b7a21a1acab3e32be7"
+    },
+    {
+      "path": "service-object-ref.v1.schema.json",
+      "id": "urn:service-management:object-ref:v1",
+      "sha256": "96b102776080b9215473738a4ac315e1ca9d24f11b7fea0549b923bb90493ad7"
+    },
+    {
+      "path": "snapshot-evidence.v1.schema.json",
+      "id": "urn:service-management:snapshot-evidence:v1",
+      "sha256": "ae7c85298c1dc01589c6466aa065e130b134d8848b15dc7b97d5da8981072b4b"
+    },
+    {
+      "path": "source-evidence.v1.schema.json",
+      "id": "urn:service-management:source-evidence:v1",
+      "sha256": "097aa1e4694a558fb951e48f12b0411e696e40bbfa4463c5b41131e4b9b807a3"
+    },
+    {
+      "path": "supersession-evidence.v1.schema.json",
+      "id": "urn:service-management:supersession-evidence:v1",
+      "sha256": "3b6b14b27d88c521d83783ab4a63a4363a0d2f7cb2f55a340e89ef83da7cef27"
+    }
+  ]
+}

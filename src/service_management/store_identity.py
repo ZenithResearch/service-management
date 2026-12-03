@@ -144,7 +144,7 @@ def metadata_from(connection):
 
 def _snapshot(connection):
     """Only explicit migration uses a full business snapshot; admission is bounded."""
-    objects = connection.execute("SELECT type,name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE 'owner_%' ORDER BY type,name").fetchall()
+    objects = connection.execute("SELECT type,name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND (name NOT LIKE 'owner_%' OR name IN ('owner_guarded_config','owner_case_lanes','owner_policy_activations','owner_case_artifacts','owner_case_evidence','owner_guarded_decisions','owner_guarded_releases','owner_initial_release','owner_replacement_intents','owner_grandfathered_outbox','owner_retired_handoffs')) ORDER BY type,name").fetchall()
     values = []
     for kind, name, sql in objects:
         if kind == "table":
@@ -203,9 +203,16 @@ class StoreIdentity:
             journal = _private_json(self.journal_file)
             if journal.get("state") != "activated":
                 _fail("store_activation_required")
-        # Fence an already-running older binary on every admitted transaction.
-        if connection.execute("PRAGMA user_version").fetchone()[0] != IDENTITY_VERSION:
+        version=connection.execute("PRAGMA user_version").fetchone()[0]
+        if version not in {4,5}:
             _fail("unsupported_store_schema")
+        if version==5:
+            # A version integer alone cannot activate the consuming profile.
+            # Compatible code requires the explicit completed semantic setup.
+            required_tables={"semantic_objects","semantic_current","semantic_iris","semantic_definitions","semantic_definition_sets","owner_semantic_setup_results"}
+            present={row[0] for row in connection.execute("SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('semantic_objects','semantic_current','semantic_iris','semantic_definitions','semantic_definition_sets','owner_semantic_setup_results')")}
+            if present!=required_tables or connection.execute("SELECT 1 FROM owner_semantic_setup_results LIMIT 1").fetchone() is None:
+                _fail("unsupported_store_schema")
         info = _private_info(self.database)
         if expected_file is not None and (info.st_dev, info.st_ino) != expected_file:
             _fail("store_identity_mismatch")
@@ -359,6 +366,8 @@ class StoreIdentity:
                 connection.execute("PRAGMA user_version=4")
             elif current != metadata:
                 _fail("store_identity_mismatch")
+            from .queries_v2 import install_directory
+            install_directory(connection)
             current_info = _private_info(self.database)
             if (current_info.st_dev, current_info.st_ino) != (info.st_dev, info.st_ino):
                 _fail("store_identity_mismatch")

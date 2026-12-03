@@ -18,6 +18,8 @@ def main():
     parser.add_argument("--native-verifier", help="absolute operator-pinned verification-only helper path")
     parser.add_argument("--native-verifier-sha256", help="reviewed SHA-256 of helper bytes")
     parser.add_argument("--receiver-policy", help="absolute receiver-owned service.receiver-policy.v1 file")
+    parser.add_argument("--semantic-root",help="already-enabled private authoritative semantic object root")
+    parser.add_argument("--runtime-store",help="explicit JSON Runtime store_id/dataset_epoch/activation_id binding")
     parser.add_argument("--runtime-endpoint", help="explicit credential-free public runtime origin")
     parser.add_argument("--projection-database", help="separate disposable service progress store")
     parser.add_argument("--poll-runtime", action="store_true", help="start bounded durable outbox and projection workers")
@@ -53,7 +55,8 @@ def main():
             configuration_sha256=args.runtime_wallet_configuration_sha256,
             timeout=args.runtime_timeout,
         ) if all(runtime_native) else None
-        config = CompositionConfig(args.database, identity_mode=args.identity_mode, environment=args.environment, local_dev_untrusted=args.local_dev_untrusted,
+        runtime_store=__import__('json').loads(args.runtime_store) if args.runtime_store else None
+        config = CompositionConfig(args.database,semantic_root=args.semantic_root,runtime_store=runtime_store, identity_mode=args.identity_mode, environment=args.environment, local_dev_untrusted=args.local_dev_untrusted,
             runtime_endpoint=args.runtime_endpoint, projection_database=args.projection_database, poll_runtime=args.poll_runtime,
             rebuild_projection=args.rebuild_projection, poll_interval=args.poll_interval, max_backoff=args.max_backoff,
             batch_size=args.batch_size, projection_pages=args.projection_pages, runtime_timeout=args.runtime_timeout)

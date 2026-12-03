@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import re
+import uuid
 from typing import Protocol
 
 from .contracts import canonical
@@ -29,9 +30,29 @@ class RuntimeClient(Protocol):
     def resume_command(self, envelope: dict) -> dict: ...
     def query(self, envelope: dict) -> dict: ...
     def new_command(self, operation: str, *, request_id: str, expected_version: int | None, payload: dict) -> dict: ...
+    def describe_store(self, *, request_id: str, expected_store: dict | None = None) -> dict: ...
+    def consume_handoff(self, envelope: dict) -> dict: ...
+    def resume_consume_handoff(self, envelope: dict) -> dict: ...
+    def cancel_run(self, envelope: dict, *, before_dispatch=None) -> dict: ...
+    def resume_cancel_run(self, envelope: dict, *, before_dispatch=None) -> dict: ...
+    def retire_handoff(self, envelope: dict, *, before_dispatch=None) -> dict: ...
+    def resume_retire_handoff(self, envelope: dict, *, before_dispatch=None) -> dict: ...
+    def effect_settlement(self, envelope: dict) -> dict: ...
+    def handoff_inspect(self, envelope: dict) -> dict: ...
 
 
 class UnavailableRuntime:
+    def describe_store(self, **kwargs):
+        raise RuntimeCallError("unsupported_contract")
+
+    def _owner_unavailable(self, envelope, **kwargs):
+        raise RuntimeCallError("unsupported_contract")
+
+    def _owner_recovery_unavailable(self, envelope, **kwargs):
+        raise RuntimeCallError("unsupported_contract", uncertain=True)
+
+    consume_handoff = cancel_run = retire_handoff = effect_settlement = handoff_inspect = _owner_unavailable
+    resume_consume_handoff = resume_cancel_run = resume_retire_handoff = _owner_recovery_unavailable
     def command(self, envelope: dict) -> dict:
         raise RuntimeCallError("storage_unavailable", retryable=True)
 
@@ -47,6 +68,17 @@ class UnavailableRuntime:
 
 def runtime_id(value) -> bool:
     return isinstance(value, str) and re.fullmatch(RUNTIME_ID, value) is not None
+
+
+def runtime_owner_binding(value) -> dict:
+    """Configured receiver identity, never adopted from an endpoint response."""
+    keys = {"store_id", "dataset_epoch", "activation_id"}
+    try:
+        if type(value) is not dict or set(value) != keys or any(type(value[k]) is not str or str(uuid.UUID(value[k])) != value[k] for k in keys):
+            raise ValueError("identity")
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("expected exact Runtime store, epoch and activation UUIDs") from None
+    return dict(value)
 
 
 def content_digest(value) -> str:

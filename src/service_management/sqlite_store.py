@@ -13,7 +13,7 @@ from .errors import ServiceError
 from .store_identity import StoreIdentity, metadata_from
 
 T = TypeVar("T")
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 MIGRATION_1 = (
     """CREATE TABLE service_requests (
       id TEXT PRIMARY KEY, version INTEGER NOT NULL CHECK(version > 0),
@@ -67,6 +67,8 @@ class SQLiteUnitOfWork:
         self.identity_mode = identity_mode
         self.timeout = timeout
         self._writer = threading.RLock()
+        self._precommit_validators=[]
+        self._canonical_validators=[]
         self.database.parent.mkdir(parents=True, exist_ok=True)
         if identity_mode == "required" and not self.database.exists():
             raise ServiceError("store_identity_migration_required")
@@ -78,6 +80,13 @@ class SQLiteUnitOfWork:
             from .store_identity import StoreMetadata
             expected=expected_metadata if isinstance(expected_metadata,StoreMetadata) else StoreMetadata.parse(expected_metadata)
             if self._expected_metadata!=expected:raise ServiceError("store_identity_mismatch")
+
+    def register_precommit_validator(self,validator,*,canonical_validator=None):
+        if not callable(validator):raise TypeError("precommit validator required")
+        if validator not in self._precommit_validators:self._precommit_validators.append(validator)
+        if canonical_validator is not None:
+            if not callable(canonical_validator):raise TypeError("canonical validator required")
+            if canonical_validator not in self._canonical_validators:self._canonical_validators.append(canonical_validator)
 
     @classmethod
     def initialize(cls, database, *, ancestry=None, **kwargs):
@@ -107,7 +116,7 @@ class SQLiteUnitOfWork:
             try:
                 identified = metadata_from(connection)
                 if identified is not None:
-                    if connection.execute("PRAGMA user_version").fetchone()[0] != 4:
+                    if connection.execute("PRAGMA user_version").fetchone()[0] not in {4,5}:
                         raise ServiceError("store_identity_mismatch")
                     self.identity.guard(connection, required=True)
                 elif self.identity.activation_file.exists() or self.identity.journal_file.exists():
@@ -129,7 +138,7 @@ class SQLiteUnitOfWork:
                 if version < 3:
                     for statement in MIGRATION_3:
                         connection.execute(statement)
-                if version == 4:
+                if version in {4,5}:
                     self.identity.guard(connection, required=True)
                 else:
                     connection.execute("PRAGMA user_version = 3")
@@ -154,7 +163,14 @@ class SQLiteUnitOfWork:
                 metadata=self.identity.guard(connection, required=self.identity_mode == "required", expected_file=expected_file)
                 if metadata != self._expected_metadata:
                     raise ServiceError("store_identity_mismatch")
-                result = action(SQLiteTransaction(connection))
+                transaction=SQLiteTransaction(connection,canonical_validators=self._canonical_validators)
+                result = action(transaction)
+                if transaction._canonical_changes and connection.execute("SELECT 1 FROM sqlite_schema WHERE name='semantic_objects'").fetchone():
+                    if not self._canonical_validators:raise ServiceError("unsupported_capability")
+                    for kind,id in transaction._canonical_changes:
+                        record=transaction.get_case(id) if kind=="Case" else transaction.get_request(id)
+                        for validator in self._canonical_validators:validator(connection,kind,record.as_dict())
+                for validator in self._precommit_validators:validator(connection)
                 self.identity.guard(connection, required=self.identity_mode == "required", expected_file=expected_file)
                 connection.commit()
                 return result
@@ -175,7 +191,7 @@ class SQLiteUnitOfWork:
             connection = sqlite3.connect(self.database.as_uri() + "?mode=rw", uri=True,
                                          timeout=min(self.timeout, 0.25), isolation_level=None)
             connection.execute("BEGIN IMMEDIATE")
-            if connection.execute("PRAGMA user_version").fetchone()[0] not in {3, SCHEMA_VERSION}:
+            if connection.execute("PRAGMA user_version").fetchone()[0] not in {3, 4, SCHEMA_VERSION}:
                 return False
             metadata=self.identity.guard(connection, required=self.identity_mode == "required")
             if metadata != self._expected_metadata: return False
@@ -207,8 +223,10 @@ class SQLiteUnitOfWork:
 
 
 class SQLiteTransaction:
-    def __init__(self, connection: sqlite3.Connection):
+    def __init__(self, connection: sqlite3.Connection, *, canonical_validators=()):
         self._connection = connection
+        self._canonical_changes=set()
+        self._canonical_validators=tuple(canonical_validators)
 
     def admit_replay(self, actor: str, session: str, opcode: int, nonce: str, digest: str):
         try:
@@ -225,6 +243,10 @@ class SQLiteTransaction:
             item = model(**json.loads(row[2]))
             if item.id != identifier or item.version != row[0] or item.state != row[1]:
                 raise ValueError("stored index/snapshot disagreement")
+            kind="Case" if table=="cases" else "Request"
+            if (kind,identifier) not in self._canonical_changes and self._connection.execute("SELECT 1 FROM sqlite_schema WHERE name='semantic_objects'").fetchone():
+                if not self._canonical_validators:raise ServiceError("unsupported_capability")
+                for validator in self._canonical_validators:validator(self._connection,kind,item.as_dict())
             return item
         except (ValueError, TypeError, KeyError):
             raise ServiceError("storage_unavailable") from None
@@ -243,10 +265,14 @@ class SQLiteTransaction:
     def insert_request(self, item: ServiceRequest):
         self._connection.execute("INSERT INTO service_requests(id,version,state,data_json) VALUES(?,?,?,?)",
                                  (item.id, item.version, item.state, canonical(item.as_dict())))
+        self._canonical_changes.add(("Request",item.id))
 
     def insert_case(self, item: Case):
         self._connection.execute("INSERT INTO cases(id,service_request_id,version,state,data_json) VALUES(?,?,?,?,?)",
                                  (item.id, item.service_request_id, item.version, item.state, canonical(item.as_dict())))
+        from .guarded_storage import assign_new_case
+        assign_new_case(self._connection,item.id)
+        self._canonical_changes.add(("Case",item.id))
 
     def _update(self, table: str, item, expected_version: int):
         if item.version != expected_version + 1:
@@ -255,6 +281,7 @@ class SQLiteTransaction:
                                            (item.version, item.state, canonical(item.as_dict()), item.id, expected_version)).rowcount
         if changed != 1:
             raise ServiceError("version_conflict")
+        self._canonical_changes.add(("Case" if table=="cases" else "Request",item.id))
 
     def update_request(self, item: ServiceRequest, expected_version: int):
         self._update("service_requests", item, expected_version)
@@ -268,7 +295,7 @@ class SQLiteTransaction:
             return None
         try:
             response = json.loads(row[1])
-            if not isinstance(response, dict) or response.get("schema") != "service.result.v1" or response.get("request_id") != request_id:
+            if not isinstance(response, dict) or response.get("schema") not in {"service.result.v1","service.result.v2"} or response.get("request_id") != request_id:
                 raise ValueError("invalid retained result")
             return row[0], response
         except (ValueError, TypeError):

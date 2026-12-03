@@ -23,6 +23,8 @@ class OutboxDelivery:
         def begin(tx):
             row = tx.get_handoff(event_id)
             if row is None: raise ServiceError("not_found")
+            from .guarded_storage import allow_delivery
+            allow_delivery(tx._connection,row)
             if row["state"] == "started" or (row["state"] == "failed" and not retry_failed):
                 return row, None, False
             # A process exit between send and receipt is uncertain on restart.
@@ -37,14 +39,25 @@ class OutboxDelivery:
             # The adapter receives a value copy; it cannot mutate the retained
             # command against which its acknowledgement will be checked.
             command = json.loads(canonical(row["command"]))
-            recover = getattr(self.runtime, "resume_command", None)
-            if previously_uncertain and callable(recover):
-                receipt = json.loads(canonical(recover(command)))
+            owner=command.get("schema")=="owner.runtime-command.v1"
+            if owner:
+                binding=getattr(self.runtime,"expected_store",None)
+                if binding is None or command["expected_store"]!={k:binding[k] for k in ("store_id","dataset_epoch")}:
+                    raise ServiceError("runtime_contract")
+                method=getattr(self.runtime,"resume_consume_handoff" if previously_uncertain else "consume_handoff",None)
+                if not callable(method):raise RuntimeCallError("unsupported_contract")
+                receipt=json.loads(canonical(method(command)))
             else:
-                receipt = json.loads(canonical(self.runtime.command(command)))
-            self._check_receipt(row, receipt)
+                recover = getattr(self.runtime, "resume_command", None)
+                if previously_uncertain and callable(recover):
+                    receipt = json.loads(canonical(recover(command)))
+                else:
+                    receipt = json.loads(canonical(self.runtime.command(command)))
+            if owner:self._check_owner_receipt(row,receipt,binding)
+            else:self._check_receipt(row, receipt)
             state = "started"
         except RuntimeCallError as failure:
+
             known = {"unsupported_contract", "incompatible_version", "forbidden", "unauthenticated", "not_found", "invalid_dag", "type_mismatch", "idempotency_conflict", "storage_unavailable", "unknown_outcome", "not_ready"}
             error = failure.code if failure.code in known else "runtime_rejected"
             state = "pending" if failure.retryable or failure.uncertain else "failed"
@@ -55,6 +68,13 @@ class OutboxDelivery:
             error = "runtime_contract"
         def finish(tx):
             current = tx.get_handoff(event_id)
+            from .guarded_storage import retired
+            if retired(tx._connection,event_id) is not None:
+                # A late transport error/ack never resurrects a retired source.
+                tx.record_delivery_attempt(event_id,attempt,{"state":"retired","error":"handoff_retired","receipt":None})
+                return current
+            from .guarded_storage import allow_delivery
+            allow_delivery(tx._connection,current)
             tx.record_delivery_attempt(event_id, attempt, {"state": state, "error": error, "receipt": receipt if state == "started" else None})
             # A late failure cannot erase another delivery's valid acknowledgement.
             if current["state"] == "started": return current
@@ -83,3 +103,17 @@ class OutboxDelivery:
             raise ServiceError("runtime_contract")
         if "run_state" in data and data["run_state"] != data["state"]: raise ServiceError("runtime_contract")
         if "run_version" in data and (type(data["run_version"]) is not int or data["run_version"] < 1): raise ServiceError("runtime_contract")
+
+
+    @staticmethod
+    def _check_owner_receipt(row,receipt,binding):
+        command,event=row['command'],row['command']['payload']
+        if (type(receipt) is not dict or set(receipt)!={'schema','request_id','operation','duplicate','result'}
+                or receipt['schema']!='owner.runtime-result.v1' or receipt['request_id']!=command['request_id']
+                or receipt['operation']!='handoff.consume' or type(receipt['duplicate']) is not bool):raise ServiceError('runtime_contract')
+        data=receipt['result']
+        if (type(data) is not dict or set(data)!={'store','run_id','run_version','state','pin','source_event_id'}
+                or data['store']!=binding or any(binding[k]!=command['expected_store'][k] for k in command['expected_store'])
+                or data['run_id']!=expected_run_id(event) or data['pin']!=event['pin'] or data['source_event_id']!=event['event_id']
+                or type(data['run_version']) is not int or data['run_version']<1
+                or data['state'] not in {'pending','running','succeeded','failed','cancelled','blocked'}):raise ServiceError('runtime_contract')

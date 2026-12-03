@@ -18,6 +18,7 @@ from .errors import ServiceError
 from .queries import QUERY_KINDS, Query
 from .queries_v2 import READ_OPERATIONS, QueryV2
 from .store_identity import OwnerStoreQuery
+from .guarded_contracts import GuardedCommand, OPERATIONS as GUARDED_OPERATIONS
 
 MAX_RECEIVER_POLICY_BYTES = 262_144
 MAX_NATIVE_PROOF_BYTES = 16_384
@@ -30,7 +31,7 @@ MAX_AUTHORITY_BYTES = 2 * MAX_NATIVE_PACKET_BYTES + 2 * MAX_SIGNED_CONTEXT_BYTES
 MAX_HELPER_METADATA_BYTES = 65_536
 MAX_HELPER_INPUT_BYTES = 2 * MAX_NATIVE_PACKET_BYTES + 2 * MAX_BODY + 2 * MAX_SIGNED_CONTEXT_BYTES + MAX_HELPER_METADATA_BYTES
 MAX_CONTEXT_SECONDS = 60
-OPERATION_NAMES = frozenset(f"service.{op}.v1" for op in (*OPERATIONS, *QUERY_KINDS, "store.describe")) | frozenset(f"service.{op}.v2" for op in READ_OPERATIONS)
+OPERATION_NAMES = frozenset(f"service.{op}.v1" for op in (*OPERATIONS, *QUERY_KINDS, "store.describe")) | frozenset(f"service.{op}.v2" for op in READ_OPERATIONS | GUARDED_OPERATIONS)
 
 
 def _hex(value, length):
@@ -44,7 +45,7 @@ def resource_for(action: Command | Query) -> str:
 
 
 def operation_name(action: Command | Query) -> str:
-    version = "v2" if isinstance(action, QueryV2) else "v1"
+    version = "v2" if isinstance(action, (QueryV2,GuardedCommand)) else "v1"
     return f"service.{action.operation}.{version}"
 
 
@@ -251,7 +252,7 @@ class SecSServiceAuthorityVerifier:
 
     def verify(self, action: Command | Query, evidence: bytes | None, now: float) -> VerifiedCall:
         try:
-            if not isinstance(action, (Command, Query, QueryV2, OwnerStoreQuery)) or type(now) not in {int, float} or not math.isfinite(now) or now <= 0:
+            if not isinstance(action, (Command, Query, QueryV2, OwnerStoreQuery, GuardedCommand)) or type(now) not in {int, float} or not math.isfinite(now) or now <= 0:
                 raise ValueError("invalid receiver request")
             supplied = _object(evidence)
             if set(supplied) != {"schema", "packet_hex", "signed_context_hex"} or supplied["schema"] != "service.secs-envelope.v1":

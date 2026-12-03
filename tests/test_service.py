@@ -210,7 +210,7 @@ store.transact(fail)
         reopened = SQLiteUnitOfWork(self.database)
         self.assertEqual(reopened.transact(lambda tx: tx.get_request("request-1")).summary, "Retained v1 state")
         with sqlite3.connect(self.database) as connection:
-            connection.execute("PRAGMA user_version=5")
+            connection.execute("PRAGMA user_version=6")
         with self.assertRaisesRegex(ValueError, "newer"):
             SQLiteUnitOfWork(self.database)
 

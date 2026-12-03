@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+- Add explicitly reviewed semantic setup, receiver-owned guarded policy lanes and closed v2 decision commands — preserve historical bytes while preventing legacy writes from bypassing current Case policy.
+- Add atomic initial release and durable conditional replacement with exact cancellation, retirement and all-Attempt/effect settlement — queue approved work once and prevent new execution from overlapping unresolved old work.
+- Add exact reviewed Entity evidence, manual unplanned closure and bounded optional replacement continuation — support human and agent adapters without inventing a workflow or a second Start decision.
+- Add dataset-bound owner Runtime SDK admission/cancellation, current handoff observations and exact recovery — distinguish canonical receiving evidence from uncertain original transport receipts without weakening activation pins.
+- Add an authoritative offline-pinned semantic repository and complete handling proposals, reviews and snapshots — validate native projections against preserved normalized revisions instead of treating a scope string or process pin as full plan content.
+- Add immutable namespace IRI policy for future Request/Case writes — keep Hub publication and Service semantic identities equal through migration, move and restore without guessing unknown historical references.
+
+
 
 - Add an explicit read-only provider projection bootstrap mode that carries no
   Runtime authority, allowing authorized transport and Service status to be
@@ -19,6 +28,8 @@
   never capture a build-time token in the cached gateway composition.
 
 ### Fixed
+- Bind nested release read references to their exact plan revision and logical Service owner — reject references to another plan, Artifact role or store while preserving admitted historical epochs.
+- Validate authoritative Request/Case revisions on guarded reads and writes and pin expected full metadata during owner construction — prevent incompatible adapters or activation changes from silently becoming trusted state.
 - Pin previously admitted owner metadata at adapter construction — a supported move between identity review and startup must not silently widen a local reader's activation binding.
 - Reject copied-store restores and stale migration reviews before activation, and scope activity ordinals to each Case — concurrent writers and hidden audit gaps must not bypass dataset or reader boundaries.
 - Pin CI's Runtime checkout to its public Wallet compatibility fix — the native integration build can resolve every Git dependency from public source.

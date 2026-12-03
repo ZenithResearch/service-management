@@ -1,6 +1,21 @@
 """Stable public failures; storage and authority details never become wire text."""
 
 ERRORS = {
+    'replacement_exists': (409, 'A live replacement decision already exists for this Case.'),
+    'legacy_release_unreconciled': (409, 'The exact original release requires current owner admission reconciliation.'),
+    'review_required': (409, 'The exact decision requires current admitted review evidence.'),
+    'review_rejected': (409, 'A required review rejected this exact decision.'),
+    'guarded_policy_required': (409, 'This Case requires the guarded decision contract.'),
+    'policy_downgrade': (409, 'Guarded policy cannot be downgraded through this operation.'),
+    'release_exists': (409, 'An original release or selection already exists; reconcile its retained intent.'),
+    'approval_expired': (409, 'The reviewed decision expired or exceeds its admitted time window.'),
+    'policy_changed': (409, 'The reviewed policy no longer matches this Case.'),
+    'replacement_blocked': (409, 'The original execution has not satisfied the reviewed replacement barriers.'),
+    'handoff_retired': (409, 'The original handoff was durably retired and cannot be delivered.'),
+    'semantic_unavailable': (409, 'The exact semantic object revision or profile is unavailable.'),
+    'semantic_mismatch': (409, 'The native projection does not match its exact semantic object revision.'),
+    'wrong_reviewer': (403, 'The verified subject is not admitted for this decision requirement.'),
+
     'unsupported_capability': (409, 'This dataset has not enabled the requested owner read capability.'),
     'invalid_cursor': (400, 'The cursor is invalid for this reader, scope or observation.'),
     'cursor_stale': (409, 'Visible data changed; refresh this authorized collection.'),

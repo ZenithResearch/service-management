@@ -14,6 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
+service-management-guarded-setup = "service_management.guarded_admin:main"
 service-management-db-identity = "service_management.identity_cli:main"
 service-management = "service_management.__main__:main"
 service-management-provider = "service_management.provider_worker:main"

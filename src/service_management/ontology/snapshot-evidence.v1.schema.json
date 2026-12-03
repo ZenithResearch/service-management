@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:service-management:snapshot-evidence:v1",
+  "type": "object",
+  "properties": {
+    "role": {
+      "enum": [
+        "case-snapshot",
+        "request-snapshot",
+        "plan-snapshot",
+        "manifest-snapshot",
+        "policy-snapshot",
+        "carry-forward-output"
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "subject_type": {
+      "enum": [
+        "https://zenith-research.ca/ontology/terms/Request",
+        "https://zenith-research.ca/ontology/terms/Case",
+        "https://zenith-research.ca/ontology/terms/CasePlan",
+        "https://zenith-research.ca/ontology/terms/Artifact"
+      ]
+    },
+    "target_ref": {
+      "$ref": "urn:service-management:object-ref:v1"
+    }
+  },
+  "required": [
+    "role",
+    "subject",
+    "subject_type",
+    "target_ref"
+  ],
+  "additionalProperties": false
+}

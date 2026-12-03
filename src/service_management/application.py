@@ -19,7 +19,7 @@ from .queries import Query, execute_query
 class Service:
     def __init__(self, storage: UnitOfWork, *, verifier: AuthorityVerifier | None = None,
                  environment: str = "production", allow_local_dev_untrusted: bool = False,
-                 clock: Callable[[], float] = time.time, runtime: RuntimeClient | None = None, projection=None, read_verifier=None):
+                 clock: Callable[[], float] = time.time, runtime: RuntimeClient | None = None, projection=None, read_verifier=None, semantic_repository=None):
         if environment not in {"production", "development", "test"}:
             raise ValueError("unknown environment")
         if environment == "production" and allow_local_dev_untrusted:
@@ -28,6 +28,9 @@ class Service:
             raise ValueError("local_dev_untrusted runtime is prohibited in production")
         self.storage, self.verifier = storage, verifier or DenyAllVerifier()
         self.read_verifier = read_verifier
+        self.semantic_repository = semantic_repository
+        if semantic_repository is not None:
+            self.storage.register_precommit_validator(semantic_repository.validate_pending,canonical_validator=semantic_repository.validate_projection)
         self.allow_local_dev, self.clock = allow_local_dev_untrusted, clock
         self.runtime, self.projection = runtime or UnavailableRuntime(), projection
 
@@ -57,6 +60,8 @@ class Service:
                     verified, _ = self._verify(command, evidence)
                     saved = self._prior(tx, command, verified)
                     if saved is not None: return saved, None, None, None, verified.subject
+                    from .guarded_storage import require_legacy
+                    require_legacy(tx._connection,command.resource.id,command.operation)
                     case = tx.get_case(command.resource.id)
                     prior = tx.get_revision(case.current_plan_revision_id) if case and case.current_plan_revision_id else None
                     handoff = tx.handoff_for_revision(prior["id"]) if prior else None
@@ -76,6 +81,10 @@ class Service:
         except ServiceError as error:
             error.request_id = command.request_id
             raise
+
+    def execute_v2(self, raw: bytes, evidence: bytes | None = None) -> dict:
+        from .guarded_service import GuardedService
+        return GuardedService(self).execute(raw,evidence)
 
     def query(self, raw: bytes, evidence: bytes | None = None) -> dict:
         query = Query.parse(raw)
@@ -102,7 +111,7 @@ class Service:
                 raise ServiceError("store_identity_mismatch")
             return {"schema":"owner.store-info.v1","request_id":query.request_id,"service":"service-management",
                     "store_id":metadata.store_id,"dataset_epoch":metadata.dataset_epoch,"activation_id":metadata.activation_id,
-                    "capabilities":["owner.store-query.v1","service.query.v2"]}
+                    "capabilities":["owner.store-query.v1","service.query.v2"] + (["service.command.v2"] if self.semantic_repository is not None else [])}
         return self.storage.transact(read)
 
     def query_v2(self, raw, evidence=None):
@@ -142,6 +151,8 @@ class Service:
     def _execute(self, tx: Transaction, command: Command, actor: VerifiedCall, now: str, prepared=None) -> dict:
         prior = self._prior(tx, command, actor)
         if prior is not None: return prior
+        from .guarded_storage import require_legacy
+        require_legacy(tx._connection,command.resource.id,command.operation)
         self._admit_replay(tx, command, actor)
         operation, payload = command.operation, command.payload
         request: ServiceRequest | None = None
@@ -185,6 +196,15 @@ class Service:
             if operation not in PLAN_OPERATIONS:
                 tx.update_case(case, before.version)
             changes.append(("Case", before, case))
+        # Once explicitly enabled, immutable semantic versions are authoritative.
+        # The exact v1 result remains unchanged; legacy adapters cannot silently
+        # update a canonical projection without publishing its matching revision.
+        if self.semantic_repository is not None:
+            for kind,before,after in changes:
+                if before is not None:
+                    self.semantic_repository.validate_projection(tx._connection,"Request" if kind=="ServiceRequest" else kind,before.as_dict())
+            for kind,before,after in changes:
+                self.semantic_repository.publish_record(tx._connection,"Request" if kind=="ServiceRequest" else kind,after.as_dict(),observed_at=now)
         event_ids = []
         for kind, before, after in changes:
             event_id = str(uuid.uuid4())

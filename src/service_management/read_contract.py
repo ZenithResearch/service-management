@@ -12,3 +12,46 @@ def owner_query_schema():
 
 def owner_info_schema():
     return json.loads('{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"required":["schema","request_id","service","store_id","dataset_epoch","activation_id","capabilities"],"properties":{"schema":{"const":"owner.store-info.v1"},"request_id":{"type":"string"},"service":{"enum":["service-management","process-runtime"]},"store_id":{"type":"string","format":"uuid"},"dataset_epoch":{"type":"string","format":"uuid"},"activation_id":{"type":"string","format":"uuid"},"capabilities":{"type":"array","uniqueItems":true,"items":{"type":"string"}}}}')
+
+
+# Additive guarded result recovery. The existing query/resource/scope contract
+# stays unchanged; recovery now retains either exact versioned command/result.
+_legacy_recovery_query_schema=query_v2_schema
+_legacy_recovery_result_schema=query_result_v2_schema
+
+def query_v2_schema():
+    from .guarded_schema import command_v2_schema
+    value=_legacy_recovery_query_schema()
+    for branch in value['allOf']:
+        if branch['if']['properties']['operation']['const']=='command.result.get':
+            prop=branch['then']['properties']['payload']['properties']
+            prop['command']={'oneOf':[prop['command'],command_v2_schema()]}
+    return value
+
+def query_result_v2_schema():
+    from .guarded_schema import result_v2_schema
+    value=_legacy_recovery_result_schema()
+    for branch in value['allOf']:
+        if branch['if']['properties']['operation']['const']=='command.result.get':
+            prop=branch['then']['properties']['data']['properties']
+            prop['result']={'oneOf':[prop['result'],result_v2_schema()]}
+    return value
+
+_guarded_recovery_query_schema=query_v2_schema
+_guarded_recovery_result_schema=query_result_v2_schema
+
+def query_v2_schema():
+    from .guarded_schema import guarded_read_schemas,PAIR
+    value=_guarded_recovery_query_schema();extensions=guarded_read_schemas()
+    value['properties']['operation']['enum']+=sorted(extensions)
+    for operation,(payload,_) in extensions.items():
+        value['allOf'].append({'if':{'properties':{'operation':{'const':operation}}},'then':{'properties':{'payload':payload,'resource':{'properties':{'kind':{'const':'Case'}}},'expected_store':PAIR}}})
+    return value
+
+def query_result_v2_schema():
+    from .guarded_schema import guarded_read_schemas
+    value=_guarded_recovery_result_schema();extensions=guarded_read_schemas()
+    value['properties']['operation']['enum']+=sorted(extensions)
+    for operation,(_,data) in extensions.items():
+        value['allOf'].append({'if':{'properties':{'operation':{'const':operation}}},'then':{'properties':{'data':data}}})
+    return value

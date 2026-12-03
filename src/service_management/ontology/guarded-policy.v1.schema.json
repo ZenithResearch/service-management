@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:service-management:guarded-policy:v1",
+  "type": "object",
+  "properties": {
+    "policy_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "decision_subjects": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 128,
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "iri": {
+            "type": "string",
+            "format": "iri",
+            "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+          },
+          "type": {
+            "enum": [
+              "zn:Entity",
+              "zn:Person",
+              "zn:Agent"
+            ]
+          }
+        },
+        "required": [
+          "iri",
+          "type"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "max_decision_seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 7200
+    },
+    "release_review_requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "requirement_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "reviewer_entities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "iri": {
+                  "type": "string",
+                  "format": "iri",
+                  "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                },
+                "type": {
+                  "enum": [
+                    "zn:Entity",
+                    "zn:Person",
+                    "zn:Agent"
+                  ]
+                }
+              },
+              "required": [
+                "iri",
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 64
+          },
+          "role_source_ref": {
+            "anyOf": [
+              {
+                "$ref": "urn:service-management:object-ref:v1"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence_schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "iri",
+                "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "id",
+              "sha256"
+            ],
+            "additionalProperties": false
+          },
+          "max_age_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7200
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "requirement_id",
+          "description",
+          "reviewer_entities",
+          "role_source_ref",
+          "evidence_schema",
+          "max_age_seconds",
+          "node_ids"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 128
+    },
+    "closure_review_requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "requirement_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "reviewer_entities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "iri": {
+                  "type": "string",
+                  "format": "iri",
+                  "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                },
+                "type": {
+                  "enum": [
+                    "zn:Entity",
+                    "zn:Person",
+                    "zn:Agent"
+                  ]
+                }
+              },
+              "required": [
+                "iri",
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 64
+          },
+          "role_source_ref": {
+            "anyOf": [
+              {
+                "$ref": "urn:service-management:object-ref:v1"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence_schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "iri",
+                "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "id",
+              "sha256"
+            ],
+            "additionalProperties": false
+          },
+          "max_age_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7200
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "requirement_id",
+          "description",
+          "reviewer_entities",
+          "role_source_ref",
+          "evidence_schema",
+          "max_age_seconds",
+          "node_ids"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 128
+    }
+  },
+  "required": [
+    "policy_id",
+    "revision",
+    "decision_subjects",
+    "max_decision_seconds",
+    "release_review_requirements",
+    "closure_review_requirements"
+  ],
+  "additionalProperties": false
+}

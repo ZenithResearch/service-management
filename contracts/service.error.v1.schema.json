@@ -30,6 +30,20 @@
       "properties": {
         "code": {
           "enum": [
+            "replacement_exists",
+            "legacy_release_unreconciled",
+            "review_required",
+            "review_rejected",
+            "guarded_policy_required",
+            "policy_downgrade",
+            "release_exists",
+            "approval_expired",
+            "policy_changed",
+            "replacement_blocked",
+            "handoff_retired",
+            "semantic_unavailable",
+            "semantic_mismatch",
+            "wrong_reviewer",
             "unsupported_capability",
             "invalid_cursor",
             "cursor_stale",

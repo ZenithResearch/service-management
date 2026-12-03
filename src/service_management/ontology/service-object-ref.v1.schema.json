@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:service-management:object-ref:v1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "service.object-ref.v1"
+    },
+    "store_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "dataset_epoch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "object_id": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "object_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "byte_length": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "object_type": {
+      "enum": [
+        "https://zenith-research.ca/ontology/terms/Request",
+        "https://zenith-research.ca/ontology/terms/Case",
+        "https://zenith-research.ca/ontology/terms/CasePlan",
+        "https://zenith-research.ca/ontology/terms/Artifact"
+      ]
+    },
+    "canonical_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+    },
+    "canonical_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "schema_id": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "schema_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "context_id": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "context_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "definition_set_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "profile_id": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "profile_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "required": [
+    "schema",
+    "store_id",
+    "dataset_epoch",
+    "object_id",
+    "object_revision",
+    "sha256",
+    "byte_length",
+    "object_type",
+    "canonical_id",
+    "canonical_version",
+    "schema_id",
+    "schema_sha256",
+    "context_id",
+    "context_sha256",
+    "definition_set_digest",
+    "profile_id",
+    "profile_sha256"
+  ],
+  "additionalProperties": false
+}
