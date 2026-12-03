@@ -30,6 +30,7 @@
         "case.handling.inspect",
         "case.object.read",
         "case.plan.inspect",
+        "case.plan.proposal.list",
         "case.release.inspect",
         "case.replacement.inspect"
       ]
@@ -8752,6 +8753,70 @@
                   "Case",
                   "ServiceRequest"
                 ]
+              }
+            }
+          },
+          "expected_store": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "store_id",
+              "dataset_epoch"
+            ],
+            "properties": {
+              "store_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "dataset_epoch": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "case.plan.proposal.list"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "limit",
+              "cursor"
+            ],
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "cursor": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 8192
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "resource": {
+            "properties": {
+              "kind": {
+                "const": "Case"
               }
             }
           },

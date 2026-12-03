@@ -4,8 +4,9 @@ from .errors import ServiceError
 from .delivery import public_handoff
 from .guarded_service import GuardedService
 from .semantic_profile import ZN
+from .proposal_reads import OPERATION as LIST_PROPOSALS, list_proposals
 
-OPERATIONS=frozenset({'case.execution-map.list','case.execution-map.inspect','case.handling.inspect','case.object.read','case.plan.inspect','case.release.inspect','case.replacement.inspect'})
+OPERATIONS=frozenset({'case.execution-map.list','case.execution-map.inspect','case.handling.inspect','case.object.read','case.plan.inspect','case.release.inspect','case.replacement.inspect',LIST_PROPOSALS})
 
 
 def execute(service,tx,query,metadata,now,*,verified=None,cursor_key=None):
@@ -44,6 +45,21 @@ def execute(service,tx,query,metadata,now,*,verified=None,cursor_key=None):
     if op=='case.execution-map.list':
         from .execution_maps import list_maps
         return list_maps(repository,c,query,metadata,now,verified,cursor_key)
+    if op == LIST_PROPOSALS:
+        if not gs.exists(c, 'owner_case_artifacts'):
+            raise ServiceError('unsupported_capability')
+        policy = gs.policy_ref(c, case.id) if gs.lane(c, case.id) == 'guarded_v2' else None
+        initial = bool(policy and case.state == 'open')
+        if initial:
+            try:
+                gs.no_initial_history(c, case)
+            except ServiceError as exc:
+                if exc.code != 'release_exists':
+                    raise
+                initial = False
+        return list_proposals(repository, c, query, observation=binding, case=case, case_ref=case_ref,
+                              request_ref=request_ref, policy=policy, initial_release=initial,
+                              verified=verified, key=cursor_key, now=now)
     if op=='case.execution-map.inspect':
         value=p['map_ref']
         row=c.execute('SELECT case_id FROM owner_case_artifacts WHERE object_id=? AND object_revision=?',(value['object_id'],value['object_revision'])).fetchone()

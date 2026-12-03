@@ -1,4 +1,6 @@
 """Wire-only guarded client; validates typed target/result association."""
+import re
+
 from jsonschema import Draft202012Validator,FormatChecker,validators
 from .store_identity import _uuid
 
@@ -114,7 +116,26 @@ def validate_guarded_read(action,result):
         except ServiceError:raise ValueError('invalid guarded reference') from None
         if value['store_id']!=result['store']['store_id'] or kind is not None and value['object_type']!=ZN+kind or id is not None and value['canonical_id']!=id:raise ValueError('guarded read reference mismatch')
     op=action.operation
-    if op=='case.handling.inspect':
+    from .proposal_reads import OPERATION as LIST_PROPOSALS
+    if op == LIST_PROPOSALS:
+        from .semantic_profile import HANDLING_SCHEMA, SOURCE_SCHEMA, SemanticProfile
+        rows = data['rows']
+        if (len(rows) > action.payload['limit'] or data['complete'] != (data['next_cursor'] is None)
+                or not rows and not data['complete'] or len({row['proposal_ref']['object_id'] for row in rows}) != len(rows)):
+            raise ValueError('generated proposal page association mismatch')
+        profile = SemanticProfile()
+        for row in rows:
+            proposal, origin = row['proposal_ref'], row['origin_ref']
+            target(proposal, 'Artifact'); target(origin, 'Artifact')
+            profile.verify_pins(proposal); profile.verify_pins(origin)
+            if (proposal['schema_id'] != HANDLING_SCHEMA or origin['schema_id'] != SOURCE_SCHEMA
+                    or proposal['canonical_version'] != 1 or origin['canonical_version'] != 1
+                    or re.fullmatch('artifact-[a-f0-9]{48}', proposal['canonical_id']) is None
+                    or origin['canonical_id'] != 'procedure-origin-' + proposal['canonical_id'].removeprefix('artifact-')
+                    or origin['dataset_epoch'] != proposal['dataset_epoch']
+                    or row['initial_release_candidate'] and proposal['dataset_epoch'] != result['store']['dataset_epoch']):
+                raise ValueError('generated proposal reference association mismatch')
+    elif op=='case.handling.inspect':
         case,request=data['case'],data['source_request']
         if case['id']!=action.resource.id or case['service_request_id']!=request['id'] or request['case_id']!=case['id']:raise ValueError('guarded handling target mismatch')
         target(data['case_ref'],'Case',case['id']);target(data['source_request_ref'],'Request',request['id'])

@@ -136,6 +136,7 @@ def _profile_schema(id):
 @lru_cache(maxsize=1)
 def _guarded_read_schemas_cached():
     from .semantic_profile import POLICY_SCHEMA,DOCUMENT_SCHEMA
+    from .proposal_reads import OPERATION as LIST_PROPOSALS
     from .integration_schema import revision_schema,public_handoff_schema
     common={'case_id':ID,'owner_observation':STORE};ref=object_ref_schema()
     policy=_profile_schema(POLICY_SCHEMA)['properties'];policy.pop('decision_subjects')
@@ -143,6 +144,10 @@ def _guarded_read_schemas_cached():
     source=_closed({'id':ID,'version':POS,'case_id':ID})
     cases=legacy_result_schema()['properties']['case']['anyOf'][0]
     schemas={
+      LIST_PROPOSALS: (_closed({'limit':{'type':'integer','minimum':1,'maximum':100},'cursor':nullable({'type':'string','maxLength':8192})}),
+          _closed({**common,'rows':arr(_closed({'proposal_ref':ref,'origin_ref':ref,'initial_release_candidate':{'type':'boolean'},
+                   'procedure_id':ID,'process_version':ID}),100),
+                   'next_cursor':nullable({'type':'string','maxLength':8192}),'visibility_revision':HASH,'complete':{'type':'boolean'}})),
       'case.handling.inspect':(_closed({}),_closed({**common,'case':cases,'source_request':source,'case_ref':ref,'source_request_ref':ref,'lane':{'enum':['legacy_v1','guarded_v2']},'policy_ref':nullable(ref),'policy':nullable(_closed(policy)),'selected_plan_ref':nullable(ref),'legacy_plan':{'type':'boolean'},'selected_release_id':nullable(ID),'active_replacement_intent_id':nullable(ID),'latest_replacement_intent_id':nullable(ID)})),
       'case.execution-map.list':(_closed({'plan_ref':ref,'limit':{'type':'integer','minimum':1,'maximum':100},'cursor':nullable({'type':'string','maxLength':8192})}),_closed({**common,'plan_ref':ref,'map_refs':arr(ref,100),'next_cursor':nullable({'type':'string','maxLength':8192}),'visibility_revision':HASH,'coverage':{'const':'case_plan'},'complete':{'type':'boolean'}})),
       'case.execution-map.inspect':(_closed({'map_ref':ref}),_closed({**common,'map_ref':ref,'document':_execution_document_schema(),'unmapped_node_ids':arr(ID,500)})),

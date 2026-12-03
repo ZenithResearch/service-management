@@ -173,6 +173,49 @@ class GeneratedProposalTests(unittest.TestCase):
         self.assertEqual(scope, ("case-1",))
         self.assertEqual({**proposal, "source_refs": []}, self.content)
 
+    def test_discovery_excludes_generic_proposals_and_preserves_exact_owner_evidence(self):
+        payload = {"limit": 10, "cursor": None}
+        list_proposals = lambda: self.owner.read("case.plan.proposal.list", payload)
+        self.assertEqual(list_proposals()["rows"], [])
+        self.owner.execute("case.plan.proposal.publish", {"request_version": 4, "content": self.content}, id="generic")
+        self.assertEqual(list_proposals()["rows"], [])
+        result = self.send()
+        proposal = result["artifact_ref"]
+        origin, = self.read(proposal)["record"]["source_refs"]
+        page = list_proposals()
+        self.assertEqual(page["rows"], [{"proposal_ref": proposal, "origin_ref": origin,
+                                        "initial_release_candidate": True, "procedure_id": "reviewed",
+                                        "process_version": self.pin["process_version"]}])
+        self.assertIsNone(page["next_cursor"])
+        self.assertTrue(page["complete"])
+        self.owner.error("not_found", lambda: self.owner.read("case.plan.proposal.list", payload, "case-absent"))
+
+    def test_discovery_cursor_preserves_exact_order_and_rejects_changed_snapshot(self):
+        first = self.send()["artifact_ref"]
+        second = self.send(self.command(id="second"))["artifact_ref"]
+        def page(cursor=None):
+            return self.owner.read("case.plan.proposal.list", {"limit": 1, "cursor": cursor})
+        first_page = page()
+        cursor = first_page["next_cursor"]
+        self.assertEqual(first_page["rows"][0]["proposal_ref"], second)
+        self.assertFalse(first_page["complete"])
+        second_page = page(cursor)
+        self.assertEqual(second_page["visibility_revision"], first_page["visibility_revision"])
+        self.assertEqual(second_page["rows"][0]["proposal_ref"], first)
+        self.assertTrue(second_page["complete"])
+        self.owner.error("invalid_cursor", lambda: page(cursor + "x"))
+        self.send(self.command(id="third"))
+        self.owner.error("cursor_stale", lambda: page(cursor))
+
+    def test_discovery_keeps_previous_proposal_but_disables_initial_release_after_approval(self):
+        proposal = self.send()["artifact_ref"]
+        self.owner.execute("case.plan.approve-and-release", {**self.owner.common(),
+            "proposal_ref": proposal, "release_id": "release-one", "plan_id": "plan-one",
+            "runtime_store": self.binding, "expected_previous_plan": None})
+        page = self.owner.read("case.plan.proposal.list", {"limit": 1, "cursor": None})
+        self.assertEqual(page["rows"][0]["proposal_ref"], proposal)
+        self.assertFalse(page["rows"][0]["initial_release_candidate"])
+
     def test_requires_trusted_reader_and_current_subject_before_query(self):
         self.owner.service.procedure_origin_reader = None
         self.owner.error("unsupported_capability", self.send)
