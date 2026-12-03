@@ -16,6 +16,7 @@ from .procedure_origin import ProcedureOriginReader
 from .planning import PLAN_OPERATIONS, prepare_plan, apply_plan
 from .delivery import public_handoff
 from .queries import Query, execute_query
+from .store_identity import store_selector
 
 
 class Service:
@@ -25,7 +26,8 @@ class Service:
                  projection=None, read_verifier=None, semantic_repository=None,
                  procedure_origin_reader: ProcedureOriginReader | None = None,
                  frank_ack_reader: FrankAckReader | None = None,
-                 matrix_event_reader: MatrixEventReader | None = None):
+                 matrix_event_reader: MatrixEventReader | None = None,
+                 guarded_store: dict | None = None, require_guarded_activation: bool = False):
         if environment not in {"production", "development", "test"}:
             raise ValueError("unknown environment")
         if environment == "production" and allow_local_dev_untrusted:
@@ -38,10 +40,18 @@ class Service:
         self.procedure_origin_reader = procedure_origin_reader
         self.frank_ack_reader = frank_ack_reader
         self.matrix_event_reader = matrix_event_reader
+        self.guarded_store = store_selector(guarded_store) if guarded_store is not None else None
+        self.require_guarded_activation = require_guarded_activation
         if semantic_repository is not None:
             self.storage.register_precommit_validator(semantic_repository.validate_pending,canonical_validator=semantic_repository.validate_projection)
         self.allow_local_dev, self.clock = allow_local_dev_untrusted, clock
         self.runtime, self.projection = runtime or UnavailableRuntime(), projection
+
+    def require_guarded_store(self, metadata):
+        if self.require_guarded_activation and self.guarded_store is None:
+            raise ServiceError("unsupported_capability")
+        if self.guarded_store is not None and any(getattr(metadata, key) != value for key, value in self.guarded_store.items()):
+            raise ServiceError("store_identity_mismatch")
 
     def readiness(self) -> dict:
         storage = "unknown"

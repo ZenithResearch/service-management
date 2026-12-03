@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Pin guarded Service commands to a reviewed Store, dataset epoch and activation — fence old writers across a same-epoch ownership transition.
 - Retain Matrix delivery acknowledgements and authenticated Case replies as distinct evidence — bind both to the exact released plan, recipient route and current owner authority.
 - Discover generated proposals within the exact visible Case — retain historical proposals and verify their owner evidence before offering them for initial release review.
 - Publish an owner-approved, Case-scoped recipient directory — retain the exact source, approved route definitions and immutable predecessor ref.

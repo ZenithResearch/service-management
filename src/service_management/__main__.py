@@ -1,4 +1,5 @@
 import argparse
+import json
 import signal
 
 from .composition import CompositionConfig, build_application
@@ -22,6 +23,7 @@ def main():
     parser.add_argument("--receiver-policy", help="absolute receiver-owned service.receiver-policy.v1 file")
     parser.add_argument("--read-scope-policy", help="absolute owner-private service.scoped-read-policy.v1 file")
     parser.add_argument("--semantic-root",help="already-enabled private authoritative semantic object root")
+    parser.add_argument("--guarded-store",help="explicit JSON Service store_id/dataset_epoch/activation_id binding for guarded commands")
     parser.add_argument("--runtime-store",help="explicit JSON Runtime store_id/dataset_epoch/activation_id binding")
     parser.add_argument("--runtime-endpoint", help="explicit credential-free public runtime origin")
     parser.add_argument("--projection-database", help="separate disposable service progress store")
@@ -42,6 +44,8 @@ def main():
         parser.error("native verifier, digest and receiver policy must be supplied together without local development authority")
     if args.read_scope_policy and (not all(native) or args.identity_mode != "required"):
         parser.error("scoped reads require native receiver verification and required dataset identity")
+    if args.guarded_store and not all(native):
+        parser.error("guarded activation requires native receiver verification")
     runtime_native = (args.runtime_wallet_command, args.runtime_wallet_command_sha256,
                       args.runtime_wallet_configuration, args.runtime_wallet_configuration_sha256)
     if any(runtime_native) and (not all(runtime_native) or not args.runtime_endpoint
@@ -64,8 +68,10 @@ def main():
             configuration_sha256=args.runtime_wallet_configuration_sha256,
             timeout=args.runtime_timeout,
         ) if all(runtime_native) else None
-        runtime_store=__import__('json').loads(args.runtime_store) if args.runtime_store else None
+        runtime_store=json.loads(args.runtime_store) if args.runtime_store else None
+        guarded_store=json.loads(args.guarded_store) if args.guarded_store else None
         config = CompositionConfig(args.database,semantic_root=args.semantic_root,runtime_store=runtime_store, identity_mode=args.identity_mode, environment=args.environment, local_dev_untrusted=args.local_dev_untrusted,
+            guarded_store=guarded_store, require_guarded_activation=all(native),
             runtime_endpoint=args.runtime_endpoint, projection_database=args.projection_database, poll_runtime=args.poll_runtime,
             rebuild_projection=args.rebuild_projection, poll_interval=args.poll_interval, max_backoff=args.max_backoff,
             batch_size=args.batch_size, projection_pages=args.projection_pages, runtime_timeout=args.runtime_timeout)

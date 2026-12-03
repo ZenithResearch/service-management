@@ -35,6 +35,13 @@ def _uuid(value):
         return False
 
 
+def store_selector(value):
+    keys = {"store_id", "dataset_epoch", "activation_id"}
+    if type(value) is not dict or set(value) != keys or not all(_uuid(value[key]) for key in keys):
+        _fail("invalid_store_identity")
+    return dict(value)
+
+
 def _iri(value):
     return isinstance(value, str) and len(value) <= 4096 and ":" in value and not any(c.isspace() or ord(c) < 32 for c in value)
 

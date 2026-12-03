@@ -29,6 +29,7 @@ class GuardedService:
     def _authority(self,tx,command,evidence):
         actor,now=self.s._verify(command,evidence)
         metadata=self.s.storage.identity.guard(tx._connection,required=True)
+        self.s.require_guarded_store(metadata)
         if command.expected_store!={"store_id":metadata.store_id,"dataset_epoch":metadata.dataset_epoch}:
             raise ServiceError("store_identity_mismatch")
         prior=self.s._prior(tx,command,actor)

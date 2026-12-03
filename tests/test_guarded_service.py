@@ -115,6 +115,25 @@ class GuardedTests(unittest.TestCase):
     def release(self):
         from service_management.guarded_client import validate_result
         c=self.approval();return validate_result(c,self.service.execute_v2(canonical(c).encode())),c
+
+    def test_guarded_approval_fences_same_epoch_activation_change_after_preflight(self):
+        from dataclasses import replace
+        from unittest.mock import patch
+        command = self.approval()
+        self.service.guarded_store = {key:getattr(self.metadata,key) for key in ("store_id","dataset_epoch","activation_id")}
+        guard = self.store.identity.guard
+        observed = [False]
+        self.runtime.describe_hook = lambda: observed.__setitem__(0, True)
+
+        def reactivated(*args, **kwargs):
+            current = guard(*args, **kwargs)
+            return replace(current, activation_id="11111111-1111-4111-8111-111111111111") if observed[0] else current
+
+        with patch.object(self.store.identity, "guard", side_effect=reactivated):
+            self.error("store_identity_mismatch", lambda:self.service.execute_v2(canonical(command).encode()))
+        self.assertTrue(observed[0])
+        self.assertEqual(self.store.transact(lambda tx:tx.get_case("case-1")).state, "open")
+        self.assertEqual(self.store.transact(lambda tx:tx._connection.execute("SELECT count(*) FROM service_outbox").fetchone()[0]), 0)
     def replace(self,release,*,disposition='after_terminal',suffix='two'):
         event=release['release']['event_id'];handoff=self.store.transact(lambda tx:tx.get_handoff(event))
         run=None if disposition=='retire_unadmitted' else self.runtime.runs[handoff['run_id']]

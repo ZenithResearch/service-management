@@ -14,6 +14,7 @@ from .projection import RuntimeProjection
 from .runtime_port import RuntimeCallError, UnavailableRuntime
 from .sdk_adapter import SDKRuntimeAdapter
 from .sqlite_store import SQLiteUnitOfWork
+from .store_identity import store_selector
 
 
 class RuntimeAuthority(Protocol):
@@ -45,6 +46,8 @@ class CompositionConfig:
     semantic_root: str | Path | None = None
     runtime_store: dict | None = None
     poll_replacements: bool = False
+    guarded_store: dict | None = None
+    require_guarded_activation: bool = False
 
     def __post_init__(self):
         if type(self.poll_replacements) is not bool:raise ValueError("explicit replacement worker flag required")
@@ -55,9 +58,13 @@ class CompositionConfig:
             if not self.runtime_endpoint:raise ValueError("Runtime identity requires an endpoint")
         if self.identity_mode not in {"legacy", "required"}:
             raise ValueError("unknown owner identity mode")
+        if self.guarded_store is not None:
+            store_selector(self.guarded_store)
+            if self.identity_mode != "required" or self.semantic_root is None or self.local_dev_untrusted:
+                raise ValueError("guarded activation requires existing semantic storage and owner verification")
         if self.environment not in {"production", "development", "test"}:
             raise ValueError("unknown environment")
-        if any(type(value) is not bool for value in (self.local_dev_untrusted, self.poll_runtime, self.rebuild_projection)):
+        if any(type(value) is not bool for value in (self.local_dev_untrusted, self.poll_runtime, self.rebuild_projection, self.require_guarded_activation)):
             raise ValueError("explicit composition flags required")
         if self.environment == "production" and self.local_dev_untrusted:
             raise ValueError("local_dev_untrusted is prohibited in production")
@@ -150,7 +157,16 @@ class ApplicationComposition:
             raise ValueError("outbound authority requires an explicit runtime endpoint")
         if config.local_dev_untrusted and inbound_verifier is not None:
             raise ValueError("local development authority cannot replace an inbound verifier")
+        if config.guarded_store is not None and inbound_verifier is None:
+            raise ValueError("guarded activation requires a verified inbound owner")
         self.storage = SQLiteUnitOfWork(config.database,identity_mode=config.identity_mode)
+        if config.guarded_store is not None:
+            expected = store_selector(config.guarded_store)
+            metadata = self.storage.identity.read()
+            if any(getattr(metadata, key) != value for key, value in expected.items()):
+                raise ServiceError("store_identity_mismatch")
+        else:
+            expected = None
         self.runtime = SDKRuntimeAdapter.connect(config.runtime_endpoint, authority=runtime_authority,
             environment=config.environment, local_dev_untrusted=config.local_dev_untrusted,
             timeout=config.runtime_timeout, cancelled=self.stopped.is_set,expected_store=config.runtime_store) if config.runtime_endpoint else UnavailableRuntime()
@@ -168,7 +184,8 @@ class ApplicationComposition:
         version=self.storage.transact(lambda tx:tx._connection.execute('PRAGMA user_version').fetchone()[0])
         if version>=5 and semantic is None:raise ValueError('guarded dataset requires its semantic repository')
         self.service = Service(self.storage, verifier=verifier, environment=config.environment,
-            allow_local_dev_untrusted=config.local_dev_untrusted, runtime=self.runtime, projection=self.projection, read_verifier=read_verifier,semantic_repository=semantic)
+            allow_local_dev_untrusted=config.local_dev_untrusted, runtime=self.runtime, projection=self.projection, read_verifier=read_verifier,
+            semantic_repository=semantic,guarded_store=expected,require_guarded_activation=config.require_guarded_activation)
         self.delivery = OutboxDelivery(self.storage, self.runtime)
         self._cursor, self._rebuild = "", None
         self._started, self.workers = False, {}
