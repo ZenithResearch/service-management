@@ -151,12 +151,24 @@ def _read(reader, method, **scope):
 
 
 def read_ack(reader, *, delivery_id, intent_sha256, subject, case_ref):
-    from .guarded_contracts import iri, positive, ref_shape
     value = _read(reader, "read_ack", delivery_id=delivery_id, intent_sha256=intent_sha256,
                   subject=subject, case_ref=case_ref)
     _reject(_exact(value, ("intent", "state", "ack")), "runtime_contract")
     _reject(value["state"] == "acknowledged", "invalid_transition")
     intent, ack = value["intent"], value["ack"]
+    validate_dispatch_intent(intent, delivery_id=delivery_id, intent_sha256=intent_sha256)
+    route = intent["owner_scope"]["route"]
+    expected_ack = {"schema": "frank.case-matrix-ack.v1", "delivery_id": delivery_id,
+                    "correlation_id": intent["correlation_id"], "intent_sha256": intent_sha256,
+                    "homeserver_id": route["homeserver_id"], "room_id": route["room_id"]}
+    _reject(_exact(ack, (*expected_ack, "event_id")) and _token(ack["event_id"], "$")
+            and all(ack[key] == expected for key, expected in expected_ack.items()), "runtime_contract")
+    return value
+
+
+def validate_dispatch_intent(intent, *, delivery_id, intent_sha256):
+    from .guarded_contracts import iri, positive, ref_shape
+
     _reject(_exact(intent, ("schema", "delivery_id", "correlation_id", "slot", "owner_scope", "account", "message_bytes"))
             and intent["schema"] == "frank.case-matrix-intent.v1" and content_digest(intent) == intent_sha256,
             "runtime_contract")
@@ -204,11 +216,6 @@ def read_ack(reader, *, delivery_id, intent_sha256, subject, case_ref):
     correlation = "case-response-" + content_digest(expected_delivery)
     _reject((intent["slot"], intent["delivery_id"], intent["correlation_id"], delivery_id)
             == (slot, expected_delivery, correlation, expected_delivery), "runtime_contract")
-    expected_ack = {"schema": "frank.case-matrix-ack.v1", "delivery_id": expected_delivery,
-                    "correlation_id": correlation, "intent_sha256": intent_sha256,
-                    "homeserver_id": route["homeserver_id"], "room_id": route["room_id"]}
-    _reject(_exact(ack, (*expected_ack, "event_id")) and _token(ack["event_id"], "$")
-            and all(ack[key] == expected for key, expected in expected_ack.items()), "runtime_contract")
     raw = intent["message_bytes"]
     _reject(type(raw) is str and 0 < len(raw.encode()) <= 262144, "runtime_contract")
     message = _observation(json_message(raw))
@@ -220,7 +227,7 @@ def read_ack(reader, *, delivery_id, intent_sha256, subject, case_ref):
             and canonical(message) == raw and message[DISPATCH_TYPE] == dispatch
             and type(message["body"]) is str and 0 < len(message["body"]) <= 32768
             and sha256(message["body"].encode()).hexdigest() == scope["message_sha256"], "runtime_contract")
-    return value
+    return message
 
 
 def json_message(raw):
@@ -273,7 +280,11 @@ def selected_release(tx, context, release_id):
 
 def check_owner_scope(repository, tx, context, *, store, release, observation, now_ms):
     """Rebuild authorization from the current Service-owned Case and route."""
-    scope = observation["intent"]["owner_scope"]
+    check_dispatch_scope(repository, tx, context, store=store, release=release,
+                         scope=observation["intent"]["owner_scope"], now_ms=now_ms)
+
+
+def check_dispatch_scope(repository, tx, context, *, store, release, scope, now_ms):
     route = scope["route"]
     _reject(scope["service_store"] == store and scope["case_ref"] == context[4]
             and scope["release_id"] == release["release_id"] and scope["release_sha256"] == gs.digest(release)

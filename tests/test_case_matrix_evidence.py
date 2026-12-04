@@ -2,6 +2,8 @@
 from copy import deepcopy
 from hashlib import sha256
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from service_management import case_matrix_evidence as matrix_evidence
 from service_management.case_matrix_evidence import (
@@ -17,6 +19,7 @@ from service_management.queries_v2 import ReadScope, ScopedReadVerifier, registe
 from service_management.read_client import ReadClient
 from service_management.runtime_port import content_digest
 from service_management.semantic_profile import SOURCE_SCHEMA
+from service_management.matrix_dispatch_admission import CaseMatrixAdmission, REQUEST as DISPATCH_CHECK
 import test_matrix_sender_binding as matrix
 from test_service import command as legacy_command
 import test_recipient_directory_admission as directories
@@ -143,6 +146,33 @@ class CaseMatrixEvidenceTests(unittest.TestCase):
 
     def acknowledge(self):
         return self.send(self.delivery_command())["artifact_ref"]
+
+    def test_pre_send_admission_rechecks_exact_current_binding_and_has_no_owner_effect(self):
+        with TemporaryDirectory(prefix="d1-") as directory:
+            root = Path(directory).resolve()
+            cap, config = root/"cap", root/"review.json"
+            secret = "c"*64
+            cap.write_text(secret)
+            cap.chmod(0o600)
+            store = self.intent["owner_scope"]["service_store"]
+            review = {"schema":"service.case-matrix-dispatch-review.v1","review_id":"fixture-dispatch","subject":"operator",
+                      "expires_at_ms":matrix.AT+1000,"socket":str(root/"s.sock"),"capability_file":str(cap),
+                      "capability_sha256":sha256(secret.encode()).hexdigest(),"mode":"megolm","intent":self.intent,
+                      "intent_sha256":self.ack["intent_sha256"]}
+            raw = canonical(review)
+            config.write_text(raw)
+            config.chmod(0o600)
+            admission = CaseMatrixAdmission(str(config),sha256(raw.encode()).hexdigest(),self.owner.service,store,clock=lambda:matrix.AT/1000)
+            selector = {"schema":DISPATCH_CHECK,"review_id":"fixture-dispatch","capability":secret,
+                        "transaction_id":self.ack["delivery_id"],"intent_sha256":self.ack["intent_sha256"]}
+            before = self.counts()
+            self.assertEqual(admission.read(selector)["intent"],self.intent)
+            self.assertEqual(self.counts(),before)
+            with self.assertRaises(PermissionError):
+                admission.read(selector|{"intent_sha256":"d"*64})
+            self.owner.execute(matrix.OPERATION,{"action":"revoke","request_version":4,"previous_ref":self.binding,
+                "policy_ref":self.owner.policy,"reason":"Fixture revoked pre-send scope"})
+            self.owner.error("forbidden",lambda:admission.read(selector))
 
     def lookup(self, **changes):
         scope = ReadScope("matrix-evidence-lookup", ("requests",), False, frozenset({LOOKUP}), frozenset(),

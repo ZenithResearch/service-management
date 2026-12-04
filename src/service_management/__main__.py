@@ -29,6 +29,8 @@ def main(*, frank_ack_reader=None, matrix_event_reader=None):
     parser.add_argument("--procedure-origin-config-sha256", help="reviewed SHA-256 of Procedure publication read selection")
     parser.add_argument("--matrix-evidence-config", help="absolute owner-private Case Matrix evidence reader selection")
     parser.add_argument("--matrix-evidence-config-sha256", help="reviewed SHA-256 of Case Matrix evidence reader selection")
+    parser.add_argument("--matrix-dispatch-review", help="absolute owner-private pre-send Matrix dispatch review")
+    parser.add_argument("--matrix-dispatch-review-sha256", help="SHA-256 of the exact reviewed Matrix intent")
     parser.add_argument("--runtime-store",help="explicit JSON Runtime store_id/dataset_epoch/activation_id binding")
     parser.add_argument("--runtime-endpoint", help="explicit credential-free public runtime origin")
     parser.add_argument("--projection-database", help="separate disposable service progress store")
@@ -56,6 +58,10 @@ def main(*, frank_ack_reader=None, matrix_event_reader=None):
     if args.guarded_store and not all(native):
         parser.error("guarded activation requires native receiver verification")
     matrix_evidence = (args.matrix_evidence_config, args.matrix_evidence_config_sha256)
+    dispatch_review = (args.matrix_dispatch_review,args.matrix_dispatch_review_sha256)
+    if any(dispatch_review) and (not all(dispatch_review) or not all(native) or not args.guarded_store
+                                  or not args.semantic_root or args.identity_mode != "required"):
+        parser.error("Matrix dispatch admission requires a pinned reviewed guarded Service owner")
     if any(matrix_evidence) and (not all(matrix_evidence) or not all(native) or not args.guarded_store
                                  or not args.semantic_root or args.identity_mode != "required"
                                  or frank_ack_reader is not None or matrix_event_reader is not None):
@@ -116,6 +122,10 @@ def main(*, frank_ack_reader=None, matrix_event_reader=None):
                                         runtime_authority=runtime_authority, procedure_origin_reader=procedure_origin_reader,
                                         replacement_authority=replacement_authority, frank_ack_reader=frank_ack_reader,
                                         matrix_event_reader=matrix_event_reader)
+        dispatch_admission = None
+        if all(dispatch_review):
+            from .matrix_dispatch_admission import CaseMatrixAdmission, CaseMatrixAdmissionSocket
+            dispatch_admission = CaseMatrixAdmissionSocket(CaseMatrixAdmission(*dispatch_review,application.service,guarded_store))
     except (OSError, ValueError, TypeError, KeyError, ImportError, ServiceError):
         parser.error("invalid service-owned composition or authority configuration")
     server = make_server(application.ingress, port=args.port)
@@ -127,13 +137,19 @@ def main(*, frank_ack_reader=None, matrix_event_reader=None):
         signal.signal(signum, stop)
     authority_mode = "local_dev_untrusted" if args.local_dev_untrusted else "native_receiver_unqualified" if all(native) else "default_deny"
     print(f"service-management on 127.0.0.1:{server.server_port}; authority={authority_mode}", flush=True)
-    application.start()
     try:
+        if dispatch_admission is not None:
+            dispatch_admission.start()
+        application.start()
         while not application.stopped.is_set():
             server.handle_request()
     finally:
         try:
-            application.stop()
+            try:
+                if dispatch_admission is not None:
+                    dispatch_admission.close()
+            finally:
+                application.stop()
         finally:
             server.server_close()
 
