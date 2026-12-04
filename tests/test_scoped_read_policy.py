@@ -153,7 +153,7 @@ class ScopedReadPolicyTests(TestCase):
         class Composed(Exception):
             pass
 
-        def inspect(config, *, inbound_verifier, read_verifier, runtime_authority):
+        def inspect(config, *, inbound_verifier, read_verifier, **_other_ports):
             assert read_verifier.native_verifier is inbound_verifier
             assert read_verifier.scope_resolver.path == path
             assert config.identity_mode == "required"
@@ -163,5 +163,9 @@ class ScopedReadPolicyTests(TestCase):
                 "--identity-mode", "required", "--read-scope-policy", str(path),
                 "--receiver-policy", str(native_path), "--native-verifier", "/fixture-verifier",
                 "--native-verifier-sha256", "a" * 64]
-        with patch.object(__main__, "build_application", inspect), patch("sys.argv", argv), self.assertRaises(Composed):
+        with (
+            patch.object(__main__, "build_application", autospec=True, side_effect=inspect),
+            patch("sys.argv", argv),
+            self.assertRaises(Composed),
+        ):
             __main__.main()
