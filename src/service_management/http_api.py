@@ -72,7 +72,7 @@ def handler_for(ingress: CommandIngress):
                 self.connection.settimeout(5)
 
         def do_POST(self):
-            if self.path not in {"/v1/commands", "/v1/queries"}:
+            if self.path not in {"/v1/commands", "/v2/commands", "/v1/queries", "/v2/queries", "/v1/store/queries"}:
                 self._reply(404, ServiceError("not_found").envelope())
                 return
             admitted = False
@@ -95,7 +95,7 @@ def handler_for(ingress: CommandIngress):
                 if len(raw) != int(lengths[0]):
                     raise ServiceError("invalid_json")
                 raw, evidence = decode_http_request(raw, evidence)
-                action = ingress.submit if self.path == "/v1/commands" else ingress.query
+                action = ingress.submit if self.path == "/v1/commands" else ingress.submit_v2 if self.path == "/v2/commands" else ingress.store_query if self.path == "/v1/store/queries" else ingress.query_v2 if self.path == "/v2/queries" else ingress.query
                 result = action(raw, authority_evidence=evidence)
                 self._reply(200, result)
             except ServiceError as error:

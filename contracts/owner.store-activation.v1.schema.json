@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "service",
+    "store_id",
+    "dataset_epoch",
+    "activation_id",
+    "database",
+    "device",
+    "inode",
+    "metadata_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "owner.store-activation.v1"
+    },
+    "service": {
+      "const": "service-management"
+    },
+    "store_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "dataset_epoch": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "activation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "database": {
+      "type": "string",
+      "minLength": 1
+    },
+    "device": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "inode": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "metadata_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

@@ -39,6 +39,30 @@ class CompositionTests(unittest.TestCase):
             with self.subTest(changes=changes),self.assertRaises(ValueError):
                 CompositionConfig(self.root/"service.db",**changes)
 
+    def test_guarded_startup_requires_the_exact_existing_owner_activation(self):
+        from test_guarded_service import GuardedTests
+        owner = GuardedTests()
+        owner.setUp()
+        self.addCleanup(owner.doCleanups)
+        binding = {key:getattr(owner.metadata, key) for key in ("store_id", "dataset_epoch", "activation_id")}
+        options = {"identity_mode":"required", "semantic_root":owner.root/"objects"}
+        correctly_bound = CompositionConfig(owner.path, **options, guarded_store=binding)
+        with self.assertRaises(ValueError):
+            build_application(correctly_bound)
+        app = build_application(correctly_bound, inbound_verifier=owner.receiver)
+        self.addCleanup(app.stop)
+        self.assertEqual(app.service.guarded_store, binding)
+        no_write_pin = build_application(CompositionConfig(owner.path, **options, require_guarded_activation=True),
+                                        inbound_verifier=owner.receiver)
+        self.addCleanup(no_write_pin.stop)
+        with self.assertRaises(ServiceError) as unsupported:
+            no_write_pin.service.execute_v2(canonical(owner.approval()).encode())
+        self.assertEqual(unsupported.exception.code, "unsupported_capability")
+        wrong = {**binding, "activation_id":"11111111-1111-4111-8111-111111111111"}
+        with self.assertRaises(ServiceError) as rejected:
+            build_application(CompositionConfig(owner.path, **options, guarded_store=wrong), inbound_verifier=owner.receiver)
+        self.assertEqual(rejected.exception.code, "store_identity_mismatch")
+
     def test_production_missing_outbound_issuer_disables_workers_without_poisoning_outbox(self):
         from test_integration import ServiceIntegrationTests
         fixture=ServiceIntegrationTests();fixture.setUp();self.addCleanup(fixture.doCleanups)

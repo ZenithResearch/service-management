@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:service-management:source-evidence:v1",
+  "type": "object",
+  "properties": {
+    "source_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+    },
+    "kind": {
+      "enum": [
+        "sop",
+        "knowledge-base",
+        "manifest",
+        "original",
+        "schema",
+        "route-directory",
+        "outcome",
+        "plan-approval"
+      ]
+    },
+    "media_type": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "body": {},
+    "source_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:service-management:object-ref:v1"
+      },
+      "minItems": 0,
+      "maxItems": 128
+    }
+  },
+  "required": [
+    "source_id",
+    "kind",
+    "media_type",
+    "body",
+    "source_refs"
+  ],
+  "additionalProperties": false
+}

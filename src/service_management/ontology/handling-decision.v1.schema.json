@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:service-management:handling-decision:v1",
+  "type": "object",
+  "properties": {
+    "decision_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+    },
+    "kind": {
+      "enum": [
+        "initial_release",
+        "replacement",
+        "closure"
+      ]
+    },
+    "case_ref": {
+      "$ref": "urn:service-management:object-ref:v1"
+    },
+    "request_ref": {
+      "$ref": "urn:service-management:object-ref:v1"
+    },
+    "proposal_ref": {
+      "anyOf": [
+        {
+          "$ref": "urn:service-management:object-ref:v1"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "review_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:service-management:object-ref:v1"
+      },
+      "minItems": 0,
+      "maxItems": 128
+    },
+    "policy_ref": {
+      "$ref": "urn:service-management:object-ref:v1"
+    },
+    "scope_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "resolution": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "release_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "replacement_intent_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "decided_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "valid_until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "native_subject": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "decision_entity_iri": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "native_command_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "authority_mode": {
+      "enum": [
+        "verified_call",
+        "local_dev_untrusted"
+      ]
+    }
+  },
+  "required": [
+    "decision_id",
+    "kind",
+    "case_ref",
+    "request_ref",
+    "proposal_ref",
+    "review_refs",
+    "policy_ref",
+    "scope_hash",
+    "reason",
+    "resolution",
+    "release_id",
+    "replacement_intent_id",
+    "decided_at",
+    "valid_until",
+    "native_subject",
+    "decision_entity_iri",
+    "native_command_digest",
+    "authority_mode"
+  ],
+  "additionalProperties": false
+}

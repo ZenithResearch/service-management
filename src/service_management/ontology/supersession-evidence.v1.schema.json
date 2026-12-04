@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:service-management:supersession-evidence:v1",
+  "type": "object",
+  "properties": {
+    "relation_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+    },
+    "older_plan_ref": {
+      "$ref": "urn:service-management:object-ref:v1"
+    },
+    "replacement_plan_ref": {
+      "$ref": "urn:service-management:object-ref:v1"
+    },
+    "case_ref": {
+      "$ref": "urn:service-management:object-ref:v1"
+    },
+    "decision_ref": {
+      "$ref": "urn:service-management:object-ref:v1"
+    }
+  },
+  "required": [
+    "relation_id",
+    "older_plan_ref",
+    "replacement_plan_ref",
+    "case_ref",
+    "decision_ref"
+  ],
+  "additionalProperties": false
+}

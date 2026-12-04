@@ -75,7 +75,7 @@ class Case:
     def __post_init__(self):
         if self.state not in {"open", "planned", "closed"} or type(self.version) is not int or self.version < 1:
             raise ValueError("invalid stored Case")
-        if self.state in {"planned", "closed"} and not self.plan_scope:
+        if self.state == "planned" and not self.plan_scope:
             raise ValueError("initial plan required")
         if self.state == "closed" and not self.closure_resolution:
             raise ValueError("closure evidence required")

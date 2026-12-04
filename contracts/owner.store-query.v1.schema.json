@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request_id",
+    "operation",
+    "expected_store"
+  ],
+  "properties": {
+    "schema": {
+      "const": "owner.store-query.v1"
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+    },
+    "operation": {
+      "const": "store.describe"
+    },
+    "expected_store": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "store_id",
+            "dataset_epoch"
+          ],
+          "properties": {
+            "store_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "dataset_epoch": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request_id",
+    "service",
+    "store_id",
+    "dataset_epoch",
+    "activation_id",
+    "capabilities"
+  ],
+  "properties": {
+    "schema": {
+      "const": "owner.store-info.v1"
+    },
+    "request_id": {
+      "type": "string"
+    },
+    "service": {
+      "enum": [
+        "service-management",
+        "process-runtime"
+      ]
+    },
+    "store_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "dataset_epoch": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "activation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

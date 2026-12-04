@@ -1,0 +1,19 @@
+{
+  "profile_id": "urn:service-management:execution-map-profile:v1",
+  "base_profile": {
+    "id": "urn:service-management:semantic-profile:v1",
+    "sha256": "2e282ee5749e6cac60d8782b4d71b2e9a8ecad9e984ca327c4305942f582acad"
+  },
+  "files": [
+    {
+      "id": "urn:service-management:case-execution-map:v1",
+      "path": "case-execution-map.v1.schema.json",
+      "sha256": "eab8b7e5534a35fb6911ce44f356c51aa2ee8d21fa404a7b8cbdee93acfeda40"
+    },
+    {
+      "id": "urn:service-management:execution-map-document:v1",
+      "path": "execution-map-document.v1.schema.json",
+      "sha256": "a2c3174a0f9fab28d08b96bc2ad2d40d4985dd9110c6c203b906aea8c7286563"
+    }
+  ]
+}

@@ -110,7 +110,11 @@ source approval and retained content identities. The application remains
 responsible for resolving these logical references to retained records.
 
 Every emitted version has type zn:CasePlan. Its revision profile carries the
-revision number, mapped creator, timestamp, reason and known immediate predecessor.
+revision number, mapped creator, timestamp and reason. A chronological prior
+approval does not assert actual information derivation. The optional
+`derivation_predecessor=` argument must supply the exact complete prior CasePlan
+for a known actual revision; the adapter validates its Case, immutable ID, sequence
+and registered complete-content schema before emitting previousRevision.
 The upstream CasePlan schema requires the compact type value `zn:CasePlan`.
 Request and Case use full term IRIs in their projection schemas.
 
@@ -124,6 +128,13 @@ projected versions of the same Case, consecutive revision numbers, and the
 replacement approval's exact predecessor. It returns the upstream Supersession
 relationship schema. Its semantic edge is
 `older-version zn:supersededBy approved-replacement`.
+
+Stored old projections with optional previousRevision remain readable without
+rewriting their bytes. A newly emitted default projection omits that optional
+field; an approved supersession remains independent of whether actual derivation
+is known. This helper remains a read-only projection utility: creating an
+authoritative stored CasePlan and validating application columns requires the
+[semantic owner repository](semantic-storage.md), not this return value alone.
 
 Selection and supersession sit outside immutable plan content. The earlier plan,
 its source approval, prior pin and runtime run remain individually identifiable.

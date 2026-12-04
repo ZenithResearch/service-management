@@ -12,7 +12,7 @@ from service_management.contracts import canonical
 from service_management.errors import ServiceError
 from service_management.runtime_port import RuntimeCallError
 from service_management.wallet_service_authority import (CastaliaWalletRuntimeAuthority,
-    CastaliaWalletServiceAuthority, DENIAL)
+    CastaliaWalletReplacementAuthority, CastaliaWalletServiceAuthority, DENIAL)
 
 
 class WalletServiceAuthorityTests(unittest.TestCase):
@@ -60,6 +60,31 @@ class WalletServiceAuthorityTests(unittest.TestCase):
             self.assertEqual(call.kwargs["env"], {})
             self.assertEqual(call.args[0][2:], ["--config", str(self.configuration),
                                                "--config-sha256", self.configuration_sha])
+
+    def test_replacement_worker_can_only_continue_an_exact_case_and_recover_the_same_bytes(self):
+        store={"store_id":"11111111-1111-4111-8111-111111111111", "dataset_epoch":"22222222-2222-4222-8222-222222222222",
+               "activation_id":"33333333-3333-4333-8333-333333333333"}
+        profile=json.loads(self.configuration.read_bytes())
+        operation="case.plan.replacement.advance"
+        profile.update(schema="castalia.wallet-service-command.service-v2.v1",service_v2={"expected_store":store,
+            "grants":[{"operation":"service."+operation+".v2","resource":"cases/case-one"}]})
+        self.configuration.write_text(canonical(profile))
+        approved=hashlib.sha256(self.configuration.read_bytes()).hexdigest()
+        authority=CastaliaWalletReplacementAuthority(executable=self.executable, executable_sha256=self.executable_sha,
+                     configuration=self.configuration, configuration_sha256=approved, expected_store=store, timeout=1)
+        self.assertEqual(authority.case_ids,("case-one",))
+        command={"schema":"service.command.v2","operation":operation,"request_id":"advance-one",
+                 "resource":{"kind":"Case","id":"case-one"},"expected_store":{k:store[k] for k in ("store_id","dataset_epoch")},
+                 "expected_version":2,"payload":{"intent_id":"intent-one","intent_version":1}}
+        with patch("service_management.wallet_service_authority.subprocess.run",
+                   return_value=subprocess.CompletedProcess([],0,self.evidence,b"")) as invoke:
+            self.assertEqual(authority(command),self.evidence)
+            self.assertEqual(authority.resume(command),self.evidence)
+            self.assertEqual([entry.args[0][1] for entry in invoke.call_args_list],["issue","resume"])
+            self.assertTrue(all(entry.kwargs["input"]==canonical(command).encode() for entry in invoke.call_args_list))
+            with self.assertRaises(ServiceError):
+                authority({**command,"resource":{"kind":"Case","id":"case-other"}})
+            self.assertEqual(invoke.call_count,2)
 
     def test_denial_does_not_fallback_and_uncertain_output_requires_caller_recovery(self):
         authority = self.authority()

@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:service-management:handling-review:v1",
+  "type": "object",
+  "properties": {
+    "review_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+    },
+    "requirement_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+    },
+    "case_ref": {
+      "$ref": "urn:service-management:object-ref:v1"
+    },
+    "request_ref": {
+      "$ref": "urn:service-management:object-ref:v1"
+    },
+    "proposal_ref": {
+      "anyOf": [
+        {
+          "$ref": "urn:service-management:object-ref:v1"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "accepted",
+        "rejected"
+      ]
+    },
+    "reviewer_entity_iri": {
+      "type": "string",
+      "format": "iri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+    },
+    "reviewer_entity_type": {
+      "enum": [
+        "zn:Entity",
+        "zn:Person",
+        "zn:Agent"
+      ]
+    },
+    "native_subject": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "valid_until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "scope_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:service-management:object-ref:v1"
+      },
+      "minItems": 1,
+      "maxItems": 128
+    },
+    "native_command_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "authority_mode": {
+      "enum": [
+        "verified_call",
+        "local_dev_untrusted"
+      ]
+    }
+  },
+  "required": [
+    "review_id",
+    "requirement_id",
+    "case_ref",
+    "request_ref",
+    "proposal_ref",
+    "outcome",
+    "reviewer_entity_iri",
+    "reviewer_entity_type",
+    "native_subject",
+    "reviewed_at",
+    "valid_until",
+    "scope_hash",
+    "evidence_refs",
+    "native_command_digest",
+    "authority_mode"
+  ],
+  "additionalProperties": false
+}

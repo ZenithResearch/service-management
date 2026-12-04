@@ -1,0 +1,451 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:service-management:case-handling-plan:v1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "case-handling-plan.v1"
+    },
+    "case_ref": {
+      "$ref": "urn:service-management:object-ref:v1"
+    },
+    "request_ref": {
+      "$ref": "urn:service-management:object-ref:v1"
+    },
+    "obligation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "instructions": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 65536
+    },
+    "inputs": {
+      "type": "object",
+      "maxProperties": 128
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      },
+      "minItems": 0,
+      "maxItems": 128
+    },
+    "source_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:service-management:object-ref:v1"
+      },
+      "minItems": 0,
+      "maxItems": 128
+    },
+    "runtime": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "runtime_store": {
+              "type": "object",
+              "properties": {
+                "store_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "dataset_epoch": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "activation_id": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "store_id",
+                "dataset_epoch",
+                "activation_id"
+              ],
+              "additionalProperties": false
+            },
+            "pin": {
+              "type": "object",
+              "properties": {
+                "process_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "process_version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "compilation_hash": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "process_id",
+                "process_version",
+                "compilation_hash"
+              ],
+              "additionalProperties": false
+            },
+            "inputs": {
+              "type": "object",
+              "maxProperties": 128
+            },
+            "manifest_ref": {
+              "$ref": "urn:service-management:object-ref:v1"
+            }
+          },
+          "required": [
+            "runtime_store",
+            "pin",
+            "inputs",
+            "manifest_ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "review_requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "requirement_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "reviewer_entities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "iri": {
+                  "type": "string",
+                  "format": "iri",
+                  "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                },
+                "type": {
+                  "enum": [
+                    "zn:Entity",
+                    "zn:Person",
+                    "zn:Agent"
+                  ]
+                }
+              },
+              "required": [
+                "iri",
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 64
+          },
+          "role_source_ref": {
+            "anyOf": [
+              {
+                "$ref": "urn:service-management:object-ref:v1"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence_schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "iri",
+                "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "id",
+              "sha256"
+            ],
+            "additionalProperties": false
+          },
+          "max_age_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7200
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "requirement_id",
+          "description",
+          "reviewer_entities",
+          "role_source_ref",
+          "evidence_schema",
+          "max_age_seconds",
+          "node_ids"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 128
+    },
+    "handling_graph": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "kind": {
+                    "enum": [
+                      "task",
+                      "review",
+                      "milestone",
+                      "external-event"
+                    ]
+                  },
+                  "instructions": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 65536
+                  },
+                  "content_refs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "urn:service-management:object-ref:v1"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64
+                  },
+                  "responsibility": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "entity": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "iri": {
+                                    "type": "string",
+                                    "format": "iri",
+                                    "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                                  },
+                                  "type": {
+                                    "enum": [
+                                      "zn:Entity",
+                                      "zn:Person",
+                                      "zn:Agent"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "iri",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "role_id": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "source_ref": {
+                            "$ref": "urn:service-management:object-ref:v1"
+                          },
+                          "route": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "source_ref": {
+                                    "$ref": "urn:service-management:object-ref:v1"
+                                  },
+                                  "route_id": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                                  },
+                                  "transport": {
+                                    "enum": [
+                                      "matrix",
+                                      "local-subagent"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "source_ref",
+                                  "route_id",
+                                  "transport"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "entity",
+                          "role_id",
+                          "source_ref",
+                          "route"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "evidence_requirements": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "minItems": 0,
+                    "maxItems": 64
+                  },
+                  "review_requirement_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                    },
+                    "minItems": 0,
+                    "maxItems": 64
+                  }
+                },
+                "required": [
+                  "id",
+                  "label",
+                  "kind",
+                  "instructions",
+                  "content_refs",
+                  "responsibility",
+                  "evidence_requirements",
+                  "review_requirement_ids"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 10000
+            },
+            "edges": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                  },
+                  "from": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                  },
+                  "to": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+                  },
+                  "kind": {
+                    "enum": [
+                      "depends_on",
+                      "references",
+                      "revises"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "from",
+                  "to",
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 40000
+            }
+          },
+          "required": [
+            "nodes",
+            "edges"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "case_ref",
+    "request_ref",
+    "obligation",
+    "instructions",
+    "inputs",
+    "constraints",
+    "source_refs",
+    "runtime",
+    "review_requirements",
+    "handling_graph"
+  ],
+  "additionalProperties": false
+}

@@ -81,6 +81,16 @@ class ReceiverBoundaryTests(unittest.TestCase):
                 self.assertEqual(call.command_digest,self.action.digest)
                 self.assertEqual(self.helper.context["descriptor_fingerprint"],value)
 
+    def test_native_handler_names_keep_the_exact_signed_descriptor_spelling(self):
+        handler="service/request.create"
+        self.policy=replace(self.policy,descriptors=(replace(self.policy.descriptors[0],handler_id=handler),))
+        self.helper.context["handler_id"]=handler
+        self.assertEqual(self.verifier.verify(self.action,EVIDENCE,1001).command_digest,self.action.digest)
+        self.helper.context["handler_id"]="service:request.create"
+        self.denied(lambda:self.verifier.verify(self.action,EVIDENCE,1001))
+        with self.assertRaises(ValueError):
+            replace(self.policy.descriptors[0],handler_id="dev/request.create")
+
     def test_native_prefix_requires_exact_current_digest_and_spelling(self):
         for value in ("descriptor:sha256:"+"b"*64,"descriptor:SHA256:"+"a"*64,
                       "descriptor:sha256:"+"A"*64,"descriptor:sha256:"+"a"*63,
@@ -278,7 +288,7 @@ store.transact(fail)
         migrated=SQLiteUnitOfWork(path)
         self.assertEqual(migrated.transact(lambda tx:tx.find_result("subject","historical")),("a"*64,{"schema":"service.result.v1","request_id":"historical"}))
         self.assertEqual(migrated.audit_history("ServiceRequest","old-request")[0]["event"],{"retained":True})
-        with sqlite3.connect(path) as db:self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],SCHEMA_VERSION)
+        with sqlite3.connect(path) as db:self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0],3)
 
 
 @unittest.skipUnless(os.environ.get("SERVICE_NATIVE_VERIFIER"),"set SERVICE_NATIVE_VERIFIER for pinned native synthetic receiver verification")

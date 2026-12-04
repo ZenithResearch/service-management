@@ -46,8 +46,8 @@ def _reject_number(value):
     raise ValueError("noninteger JSON number")
 
 
-def load_json(raw: bytes) -> dict:
-    if not isinstance(raw, bytes) or not 0 < len(raw) <= MAX_BODY:
+def load_json(raw: bytes, *, maximum: int = MAX_BODY) -> dict:
+    if not isinstance(raw, bytes) or not 0 < len(raw) <= maximum:
         raise ServiceError("invalid_json")
     try:
         value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs,
