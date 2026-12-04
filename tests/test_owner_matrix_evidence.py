@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from service_management.contracts import canonical, load_json
+from service_management.case_matrix_evidence import RESPONSE_TYPE
 from service_management.owner_matrix_evidence import load_matrix_evidence_readers
 from service_management.semantic_profile import CASE_SCHEMA, ZN
 
@@ -63,7 +64,8 @@ class OwnerMatrixEvidenceTests(unittest.TestCase):
                 reader.read_event(subject="fixture-owner",case_ref=CASE,source_event=SOURCE)
 
             captures = []
-            message = {"homeserver_id": SOURCE["homeserver_id"], "room_id": SOURCE["room_id"], "event": {"event_id": "$original"}}
+            message = {"homeserver_id": SOURCE["homeserver_id"], "room_id": SOURCE["room_id"],
+                       "event": {"event_id": "$original", "content": {RESPONSE_TYPE: {"case_id": CASE["canonical_id"]}}}}
             with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as server:
                 server.bind(os.fspath(endpoint))
                 endpoint.chmod(0o600)
@@ -71,18 +73,23 @@ class OwnerMatrixEvidenceTests(unittest.TestCase):
                 server.settimeout(3)
 
                 def serve():
-                    with server.accept()[0] as connection:
-                        with connection.makefile("rb") as stream:
-                            captures.append(load_json(stream.read(32768)))
-                        connection.sendall(canonical({"schema": "zenith.hub-case-matrix-event-result.v1", "observation": message}).encode())
+                    foreign = message | {"event": message["event"] | {"content": {RESPONSE_TYPE: {"case_id": "other-case"}}}}
+                    for observation in (message, foreign):
+                        with server.accept()[0] as connection:
+                            with connection.makefile("rb") as stream:
+                                captures.append(load_json(stream.read(32768)))
+                            result = {"schema": "zenith.hub-case-matrix-event-result.v1", "observation": observation}
+                            connection.sendall(canonical(result).encode())
 
                 thread = Thread(target=serve)
                 thread.start()
                 self.assertEqual(reader.read_event(subject="fixture-owner",case_ref=CASE,source_event=SOURCE),message)
+                with self.assertRaises(PermissionError):
+                    reader.read_event(subject="fixture-owner",case_ref=CASE,source_event=SOURCE)
                 thread.join(3)
                 self.assertFalse(thread.is_alive())
             self.assertEqual(captures,[{"schema": "zenith.hub-case-matrix-event-read.v1", "capability": capability_secret,
-                                       "subject": "fixture-owner", "case_ref": CASE, "source_event": SOURCE}])
+                                       "subject": "fixture-owner", "case_ref": CASE, "source_event": SOURCE}]*2)
             selection.write_bytes(content+b"\n")
             with self.assertRaises(PermissionError):
                 ack.authorize(subject="fixture-owner",case_ref=CASE)

@@ -9,6 +9,7 @@ import stat
 import time
 
 from .contracts import canonical, identifier, load_json
+from .case_matrix_evidence import RESPONSE_TYPE
 from .guarded_contracts import ref_shape, iri
 from .semantic_profile import CASE_SCHEMA, ZN
 from .store_identity import _private_read, store_selector
@@ -135,7 +136,13 @@ def load_matrix_evidence_readers(file, digest, *, expected_store, timeout=8, clo
             raise OSError("Matrix owner evidence is unavailable")
         if set(result) != {"schema", "observation"}:
             raise ValueError("Invalid Matrix owner evidence response")
-        return result["observation"]
+        observation = result["observation"]
+        event = observation.get("event") if isinstance(observation, dict) else None
+        content = event.get("content") if isinstance(event, dict) else None
+        response = content.get(RESPONSE_TYPE) if isinstance(content, dict) else None
+        if not isinstance(response, dict) or response.get("case_id") != case_ref["canonical_id"]:
+            raise PermissionError("Matrix response belongs outside the exact Case scope")
+        return observation
 
     return (FrankCaseAckReader(_path(config["frank_journal"]), authorize=authorize),
             CaseMatrixEventReader(authorize=authorize, read_authenticated_event=read_authenticated_event))
