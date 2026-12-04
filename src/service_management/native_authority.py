@@ -97,7 +97,8 @@ class Descriptor:
     def __post_init__(self):
         if (self.operation not in OPERATION_NAMES or type(self.opcode) is not int
                 or not 0 <= self.opcode <= 255 or not _hex(self.fingerprint, 64)
-                or not identifier(self.handler_id)):
+                or not isinstance(self.handler_id,str) or re.fullmatch(r"[!-~]{1,256}",self.handler_id) is None
+                or self.handler_id.startswith("dev/")):
             raise ValueError("invalid service descriptor")
 
 

@@ -81,6 +81,16 @@ class ReceiverBoundaryTests(unittest.TestCase):
                 self.assertEqual(call.command_digest,self.action.digest)
                 self.assertEqual(self.helper.context["descriptor_fingerprint"],value)
 
+    def test_native_handler_names_keep_the_exact_signed_descriptor_spelling(self):
+        handler="service/request.create"
+        self.policy=replace(self.policy,descriptors=(replace(self.policy.descriptors[0],handler_id=handler),))
+        self.helper.context["handler_id"]=handler
+        self.assertEqual(self.verifier.verify(self.action,EVIDENCE,1001).command_digest,self.action.digest)
+        self.helper.context["handler_id"]="service:request.create"
+        self.denied(lambda:self.verifier.verify(self.action,EVIDENCE,1001))
+        with self.assertRaises(ValueError):
+            replace(self.policy.descriptors[0],handler_id="dev/request.create")
+
     def test_native_prefix_requires_exact_current_digest_and_spelling(self):
         for value in ("descriptor:sha256:"+"b"*64,"descriptor:SHA256:"+"a"*64,
                       "descriptor:sha256:"+"A"*64,"descriptor:sha256:"+"a"*63,

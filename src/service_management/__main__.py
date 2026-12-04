@@ -11,7 +11,8 @@ from .errors import ServiceError
 from .wallet_service_authority import CastaliaWalletReplacementAuthority, CastaliaWalletRuntimeAuthority
 
 
-def main():
+def main(*, frank_ack_reader=None, matrix_event_reader=None):
+    """Start Service with optional trusted evidence readers from its owner composition."""
     parser = argparse.ArgumentParser(description="Canonical service command API; production authority defaults to deny.")
     parser.add_argument("--database", required=True)
     parser.add_argument("--identity-mode",choices=["legacy","required"],default="legacy",help="require previously admitted owner dataset identity")
@@ -26,6 +27,8 @@ def main():
     parser.add_argument("--guarded-store",help="explicit JSON Service store_id/dataset_epoch/activation_id binding for guarded commands")
     parser.add_argument("--procedure-origin-config", help="absolute owner-private Procedure publication read selection")
     parser.add_argument("--procedure-origin-config-sha256", help="reviewed SHA-256 of Procedure publication read selection")
+    parser.add_argument("--matrix-evidence-config", help="absolute owner-private Case Matrix evidence reader selection")
+    parser.add_argument("--matrix-evidence-config-sha256", help="reviewed SHA-256 of Case Matrix evidence reader selection")
     parser.add_argument("--runtime-store",help="explicit JSON Runtime store_id/dataset_epoch/activation_id binding")
     parser.add_argument("--runtime-endpoint", help="explicit credential-free public runtime origin")
     parser.add_argument("--projection-database", help="separate disposable service progress store")
@@ -52,6 +55,16 @@ def main():
         parser.error("scoped reads require native receiver verification and required dataset identity")
     if args.guarded_store and not all(native):
         parser.error("guarded activation requires native receiver verification")
+    matrix_evidence = (args.matrix_evidence_config, args.matrix_evidence_config_sha256)
+    if any(matrix_evidence) and (not all(matrix_evidence) or not all(native) or not args.guarded_store
+                                 or not args.semantic_root or args.identity_mode != "required"
+                                 or frank_ack_reader is not None or matrix_event_reader is not None):
+        parser.error("Case Matrix evidence selection requires a pinned guarded Service owner and one reader source")
+    if frank_ack_reader is not None or matrix_event_reader is not None:
+        if (not all(native) or not args.guarded_store or not args.semantic_root or args.identity_mode != "required"
+                or not callable(getattr(frank_ack_reader, "read_ack", None))
+                or matrix_event_reader is not None and not callable(getattr(matrix_event_reader, "read_event", None))):
+            parser.error("Case Matrix evidence readers require a guarded semantic owner, a Frank ACK reader and native verification")
     procedure_origin = (args.procedure_origin_config, args.procedure_origin_config_sha256)
     if any(procedure_origin) and (not all(procedure_origin) or not args.guarded_store or not args.runtime_store):
         parser.error("Procedure publication reads require an exact guarded Service and Runtime selection")
@@ -83,6 +96,9 @@ def main():
         ) if all(runtime_native) else None
         runtime_store=json.loads(args.runtime_store) if args.runtime_store else None
         guarded_store=json.loads(args.guarded_store) if args.guarded_store else None
+        if all(matrix_evidence):
+            from .owner_matrix_evidence import load_matrix_evidence_readers
+            frank_ack_reader, matrix_event_reader = load_matrix_evidence_readers(*matrix_evidence, expected_store=guarded_store)
         replacement_authority = CastaliaWalletReplacementAuthority(executable=replacement_native[0],executable_sha256=replacement_native[1],
             configuration=replacement_native[2],configuration_sha256=replacement_native[3],expected_store=guarded_store,
             timeout=args.runtime_timeout) if all(replacement_native) else None
@@ -98,8 +114,9 @@ def main():
             batch_size=args.batch_size, projection_pages=args.projection_pages, runtime_timeout=args.runtime_timeout)
         application = build_application(config, inbound_verifier=inbound, read_verifier=read_verifier,
                                         runtime_authority=runtime_authority, procedure_origin_reader=procedure_origin_reader,
-                                        replacement_authority=replacement_authority)
-    except (OSError, ValueError, TypeError, KeyError, ServiceError):
+                                        replacement_authority=replacement_authority, frank_ack_reader=frank_ack_reader,
+                                        matrix_event_reader=matrix_event_reader)
+    except (OSError, ValueError, TypeError, KeyError, ImportError, ServiceError):
         parser.error("invalid service-owned composition or authority configuration")
     server = make_server(application.ingress, port=args.port)
     server.timeout = .2

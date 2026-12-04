@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Load the reviewed Frank and private Hub Matrix readers at Service startup — verify exact owner originals for Case evidence.
 - Recognize the scoped Runtime owner-handoff Wallet profile — bind the exact Store probe, handoff commands and settlement reads to the selected owner.
 - Look up the exact recorded Matrix delivery for a Case reply — retain current Case and route bindings without projecting message bodies.
 - Compose the separately scoped replacement continuation worker — advance only retained intents for exact Cases with selected native Service and Runtime authority.
