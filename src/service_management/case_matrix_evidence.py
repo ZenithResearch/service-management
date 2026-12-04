@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from . import guarded_storage as gs
 from .contracts import _closed, canonical, identifier
 from .errors import ServiceError
+from .matrix_response_profile import supports_matrix_response_schema, validate_matrix_response
 from .matrix_sender_binding import require_current_binding
 from .runtime_port import RuntimeCallError, content_digest, json_value, runtime_id
 from .semantic_profile import SOURCE_SCHEMA, ZN
@@ -339,8 +340,8 @@ def check_response(repository, *, source, observation, event_observation, now_ms
     _reject(_exact(response, (*expected, "result")) and len(canonical(response).encode()) <= 8192
             and all(response[key] == value for key, value in expected.items()))
     pin = route["response_schema"]
-    _reject(repository.profile.schema_hashes.get(pin["id"]) == pin["sha256"])
-    repository.profile.validate(response["result"], pin["id"])
+    _reject(supports_matrix_response_schema(repository.profile, pin))
+    validate_matrix_response(repository.profile, pin, response["result"])
     return response["result"]
 
 

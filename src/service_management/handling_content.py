@@ -1,5 +1,6 @@
 """Complete handling content and SOP-owned recipients; never infer a graph from text."""
 from .contracts import canonical
+from .matrix_response_profile import supports_matrix_response_schema
 from .semantic_profile import (SemanticError, SemanticProfile, HANDLING_SCHEMA, DIRECTORY_SCHEMA,
                                SOURCE_SCHEMA, ZN, digest, bounded_copy, fail)
 
@@ -30,7 +31,11 @@ def validate_directory(value, resolve, profile=None):
                 or route["transport"] == "local-subagent" and ("/" in destination or "\\" in destination or any(c.isspace() for c in destination))):
             fail("invalid_recipient_directory")
         pin = route["response_schema"]
-        if profile.schema_hashes.get(pin["id"]) != pin["sha256"]: fail("unsupported_semantic_schema")
+        if route["transport"] == "matrix":
+            supported = supports_matrix_response_schema(profile, pin)
+        else:
+            supported = profile.schema_hashes.get(pin["id"]) == pin["sha256"]
+        if not supported: fail("unsupported_semantic_schema")
     return bounded_copy(value)
 
 

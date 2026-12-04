@@ -7,6 +7,7 @@
 - Check the Case on Matrix socket responses — reject another Case’s original before forwarding it to the evidence reader.
 
 ### Added
+- Register the exact Anima Narrative and QA Matrix response schemas — validate each reviewed role response without changing existing semantic object pins.
 - Recheck an exact reviewed Frank Matrix intent before dispatch — the private Service owner verifies current Case, release, route and recipient authority without asking for a sent event.
 - Load the reviewed Frank and private Hub Matrix readers at Service startup — verify exact owner originals for Case evidence.
 - Recognize the scoped Runtime owner-handoff Wallet profile — bind the exact Store probe, handoff commands and settlement reads to the selected owner.
