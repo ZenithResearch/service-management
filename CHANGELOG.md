@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- Run the Service source checks with the compatible Runtime SDK and discover the new scoped-read and Anima tests with unittest — exercise the owner contracts in hosted CI.
 - Guard replacement reauthorization and abandonment against unresolved advances and acknowledged side effects — preserve the original command and selected Case plan while a decision is outstanding.
 - Check the Case on Matrix socket responses — reject another Case’s original before forwarding it to the evidence reader.
 
