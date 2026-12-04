@@ -372,6 +372,7 @@ class GuardedService:
         for row in rows:
             value=gs.read_record(tx._connection,'owner_replacement_intents',row[0])
             if timestamp(value['valid_until'])<=now:
+                self._require_resolved_advance(value)
                 gs.intent(tx._connection,{**value,'version':value['version']+1,'state':'expired','last_error':'approval_expired'},expected_version=value['version'])
             else:raise ServiceError('replacement_exists')
 
@@ -481,15 +482,36 @@ class GuardedService:
     def _window_remaining(until,now):
         if timestamp(until)<=now:raise ServiceError('approval_expired')
 
+    @staticmethod
+    def _require_resolved_advance(value):
+        if value.get('pending_advance') is not None or value['uncertain']:
+            raise ServiceError('handoff_unresolved')
+
+    def _require_replacement_disposition(self,tx,value,case,states):
+        # A later replacement can select the same old Case plan. Its presence
+        # still makes a decision about this historical intent stale.
+        latest=tx._connection.execute(
+            'SELECT id FROM owner_replacement_intents WHERE case_id=? ORDER BY rowid DESC LIMIT 1',
+            (case.id,)).fetchone()
+        if latest!=(value['intent_id'],) or case.current_plan_revision_id!=value['old_plan_id']:
+            raise ServiceError('version_conflict')
+        self._require_resolved_advance(value)
+        if value['state'] not in states:
+            raise ServiceError('invalid_transition')
+        if value['cancellation_receipt'] is not None or value['retirement_receipt'] is not None:
+            raise ServiceError('replacement_blocked')
+
     def _replacement_reauthorize(self,command,evidence):
         def inspect(tx):
             actor,now,prior=self._authority(tx,command,evidence)
             if prior is not None:return prior,None,None,None
             value=gs.read_record(tx._connection,'owner_replacement_intents',command.payload['intent_id'])
             if value is None or value['case_id']!=command.resource.id:raise ServiceError('not_found')
-            if value['version']!=command.payload['intent_version'] or value['state']=='released':raise ServiceError('version_conflict')
+            if value['version']!=command.payload['intent_version']:raise ServiceError('version_conflict')
             context=self._context(tx,command)
-            if context[0].current_plan_revision_id!=value['old_plan_id']:raise ServiceError('version_conflict')
+            self._require_replacement_disposition(tx,value,context[0],('expired','cancellation_conflict'))
+            self._entity(context[3],actor.subject)
+            self._window(context[3],command.payload['valid_until'],now)
             p={**command.payload,'proposal_ref':value['proposal_ref']}
             class Reauthorization:
                 payload=p
@@ -520,6 +542,7 @@ class GuardedService:
             current=gs.read_record(tx._connection,'owner_replacement_intents',value['intent_id'])
             if actor.subject!=subject or current!=value:raise ServiceError('version_conflict')
             context=self._context(tx,command)
+            self._require_replacement_disposition(tx,value,context[0],('expired','cancellation_conflict'))
             p={**command.payload,'proposal_ref':value['proposal_ref'],'release_id':value['release_id'],'intent_id':value['intent_id']}
             class Reauthorization:
                 payload=p
@@ -552,14 +575,11 @@ class GuardedService:
             if prior is not None:return prior
             value=gs.read_record(tx._connection,'owner_replacement_intents',command.payload['intent_id'])
             if value is None or value['case_id']!=command.resource.id:raise ServiceError('not_found')
-            if value['version']!=command.payload['intent_version'] or value['state']=='released':raise ServiceError('version_conflict')
-            case=tx.get_case(command.resource.id);self.s._version(case,command.expected_version)
-            request=tx.get_request(case.service_request_id);policy=gs.policy_ref(tx._connection,case.id)
-            repository=self.s.semantic_repository
-            if repository is None:raise ServiceError('unsupported_capability')
-            context=(case,request,policy,repository.read_policy(tx._connection,policy),
-                     ref(repository.validate_projection(tx._connection,'Case',case.as_dict())),
-                     ref(repository.validate_projection(tx._connection,'Request',request.as_dict())))
+            if value['version']!=command.payload['intent_version']:raise ServiceError('version_conflict')
+            context=self._context(tx,command)
+            case=context[0]
+            self._require_replacement_disposition(tx,value,case,(
+                'prepared','expired','cancellation_conflict','waiting_terminal','blocked_effects','blocked_carry'))
             entity=self._entity(context[3],actor.subject)
             self.s._admit_replay(tx,command,actor)
             updated={**value,'state':'invalidated','version':value['version']+1,'last_error':'replacement_abandoned',
@@ -624,7 +644,10 @@ class GuardedService:
             if value['state'] in gs.TERMINAL_INTENTS:raise ServiceError('invalid_transition')
             if value['state']=='cancellation_conflict':raise ServiceError('version_conflict')
             if timestamp(value['valid_until'])<=now:
-                if not recovered:self.s._admit_replay(tx,command,actor)
+                # Expired approval cannot cause new effects or erase the only
+                # retained identity for an uncertain original advance.
+                self._require_resolved_advance(value)
+                self.s._admit_replay(tx,command,actor)
                 updated={**value,'state':'expired','version':value['version']+1,'last_error':'approval_expired','pending_advance':None}
                 gs.intent(tx._connection,updated,expected_version=value['version'])
                 return {'prior':self._result(tx,command,actor,now,context,context[0],intent=updated)}

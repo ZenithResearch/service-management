@@ -225,6 +225,16 @@ class GuardedTests(unittest.TestCase):
         self.error('forbidden',lambda:self.service.execute_v2(canonical(raw).encode()));self.assertEqual(len(self.runtime.cancelled),1)
         saved=self.store.transact(lambda tx:__import__('service_management.guarded_storage',fromlist=['read_record']).read_record(tx._connection,'owner_replacement_intents','intent-two'))
         self.assertEqual(saved['pending_advance']['request_id'],'advance-once');self.assertEqual(saved['cancellation_command'],self.runtime.cancelled[0])
+        self.receiver.allowed=True
+        self.clock[0]+=601
+        selector={'intent_id':saved['intent_id'],'intent_version':saved['version']}
+        self.error('handoff_unresolved',lambda:self.execute('case.plan.replacement.abandon',{**selector,'reason':'Stop replacement'}))
+        self.error('handoff_unresolved',lambda:self.execute('case.plan.replacement.reauthorize',{**self.common('late'),**selector,'old_run_version':2}))
+        self.error('handoff_unresolved',lambda:self.service.execute_v2(canonical(raw).encode()))
+        self.error('handoff_unresolved',lambda:self.replace(release,suffix='competing'))
+        self.assertEqual(len(self.runtime.cancelled),1)
+        from service_management.guarded_storage import read_record
+        self.assertEqual(self.store.transact(lambda tx:read_record(tx._connection,'owner_replacement_intents','intent-two')),saved)
     def test_incomplete_settlement_cannot_close_or_replace_even_if_marked_settled(self):
         release,_=self.release();OutboxDelivery(self.store,self.runtime).reconcile(release['release']['event_id']);runid=next(iter(self.runtime.runs));self.runtime.runs[runid].update(state='succeeded',version=2);self.runtime.settlements[runid]={'complete':False,'settled':True}
         blocked=self.advance(self.replace(release));self.assertIsNone(blocked['release']);self.assertEqual(blocked['replacement_intent']['last_error'],'runtime_contract')
@@ -250,6 +260,39 @@ class GuardedTests(unittest.TestCase):
         release,_=self.release();intent=self.replace(release,disposition='retire_unadmitted');self.clock[0]+=601;expired=self.advance(intent)
         reauthorized=self.execute('case.plan.replacement.reauthorize',{**self.common('renewed'),'intent_id':'intent-two','intent_version':expired['replacement_intent']['version'],'old_run_version':None})
         done=self.advance(reauthorized);self.assertEqual(done['release']['ordinal'],2);self.assertEqual(len(self.runtime.retire_sent),1)
+
+    def test_abandon_is_one_terminal_decision_for_the_exact_untouched_intent(self):
+        release,_=self.release()
+        intent=self.replace(release,disposition='retire_unadmitted')['replacement_intent']
+        raw=self.v2('case.plan.replacement.abandon',{'intent_id':intent['intent_id'],'intent_version':intent['version'],'reason':'Keep the original plan'})
+        result=self.service.execute_v2(canonical(raw).encode())
+        saved=result['replacement_intent']
+        self.assertEqual((saved['state'],saved['version'],saved['last_error']),('invalidated',2,'replacement_abandoned'))
+        self.assertEqual(self.service.execute_v2(canonical(raw).encode()),result)
+        self.assertEqual(result['case']['current_plan_revision_id'],release['release']['plan_id'])
+        self.error('invalid_transition',lambda:self.execute('case.plan.replacement.reauthorize',{
+            **self.common('renewed'),'intent_id':saved['intent_id'],'intent_version':saved['version'],'old_run_version':None}))
+        self.assertEqual(self.runtime.retire_sent,[])
+
+    def test_abandon_cannot_drop_acknowledged_cancellation_while_effects_remain(self):
+        release,_=self.release();OutboxDelivery(self.store,self.runtime).reconcile(release['release']['event_id'])
+        self.runtime.settlements[next(iter(self.runtime.runs))]={'settled':False}
+        intent=self.advance(self.replace(release,disposition='cancel_then_replace'))['replacement_intent']
+        self.assertEqual(intent['state'],'blocked_effects')
+        self.error('replacement_blocked',lambda:self.execute('case.plan.replacement.abandon',{
+            'intent_id':intent['intent_id'],'intent_version':intent['version'],'reason':'Keep the original plan'}))
+        self.assertEqual(len(self.runtime.cancelled),1)
+
+    def test_new_replacement_fences_disposition_of_an_expired_older_intent(self):
+        release,_=self.release()
+        original=self.replace(release,disposition='retire_unadmitted')
+        self.clock[0]+=601
+        expired=self.advance(original)['replacement_intent']
+        self.replace(release,disposition='retire_unadmitted',suffix='new')
+        selector={'intent_id':expired['intent_id'],'intent_version':expired['version']}
+        self.error('version_conflict',lambda:self.execute('case.plan.replacement.abandon',{**selector,'reason':'Stop replacement'}))
+        self.error('version_conflict',lambda:self.execute('case.plan.replacement.reauthorize',{**self.common('renewed'),**selector,'old_run_version':None}))
+        self.assertEqual(self.runtime.retire_sent,[])
     def test_replacement_worker_uses_only_preapproved_exact_decision(self):
         from service_management.guarded_worker import ReplacementContinuation
         release,_=self.release();intent=self.replace(release,disposition='retire_unadmitted')
